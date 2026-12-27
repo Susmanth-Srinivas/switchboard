@@ -3,13 +3,36 @@
 A multi agent system that answers plain English questions over BigQuery, scored on
 [Spider 2.0 Lite](https://github.com/xlang-ai/Spider2).
 
-Status: milestone 3. The single agent baseline and the LangGraph SQL agent have both run on the
-dev split. The ADK planner works but has not been scored yet. This file only shows numbers from
-real runs.
+Status: milestone 3. An ADK planner calls the LangGraph SQL agent over A2A, on one machine. This
+file only shows numbers from real runs.
 
 ## Dev results
 
 All on the same 28 dev questions, run on 2026-12-27.
+
+### Planner and SQL agent over A2A
+
+All agents use `gemini-3.5-flash-lite`. The cost and the tool calls cover both agents.
+
+| Metric | SQL agent alone | Planner, first run | Planner, second run | Planner, current |
+| --- | --- | --- | --- | --- |
+| Execution accuracy | 19 of 28, 67.9 percent | 19 of 28, 67.9 percent | 20 of 28, 71.4 percent | 19 of 28, 67.9 percent |
+| Final queries that failed to run | 0 | 0 | 0 | 0 |
+| Questions delegated more than once | n/a | 6 | 7 | 0 |
+| Tool call accuracy | 95.3 percent | 97.1 percent | 94.9 percent | 95.9 percent |
+| SQL errors per question | 0.32 | 0.11 | 0.29 | 0.18 |
+| Cost per question | $0.023 | $0.032 | $0.037 | $0.026 |
+| Latency p50 | 20 s | 24 s | 23 s | 23 s |
+| Latency p95 | 48 s | 76 s | 91 s | 37 s |
+| GiB scanned per question | 2.26 | 2.91 | 3.61 | 2.61 |
+
+The planner does not raise accuracy. It adds about 3 seconds at the median and $0.003 per question.
+What it brings is the structure that the verifier needs: an agent that can delegate and get control
+back.
+
+In the first two runs the planner asked again when the SQL agent ran out of turns and handed in a
+query it had not tested. Now the SQL agent always runs its final query, and code blocks a second
+call once there is a query. The p95 rests on one or two slow questions, so it moves a lot.
 
 ### LangGraph SQL agent against the baseline
 
@@ -49,8 +72,8 @@ The baseline with two models. Both runs used the same prompt, tools and turn lim
 Every agent from here on uses Flash-Lite. The larger model leaves almost no room to measure
 what a planner and a verifier add. Its score stays here as a reference point.
 
-These are dev numbers. The turn limit and the last turn rule were changed after seeing three of
-these questions. The test split has not been run. With 28 questions, one question is worth 3.6
+These are dev numbers. The turn limit, the last turn rule and the planner's rules were changed after
+seeing results on these questions. The test split has not been run. With 28 questions, one question is worth 3.6
 points, so small differences mean little.
 
 ## How it fits together
