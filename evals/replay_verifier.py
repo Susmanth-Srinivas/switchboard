@@ -17,6 +17,7 @@ from pathlib import Path
 
 from evals.benchmark import SPLIT_FILE, load_tasks
 from switchboard import config
+from switchboard.adk_model import build_gemini
 from switchboard.agent_run import AgentRun, ToolCall
 from switchboard.baseline import add_usage, build_prompt
 from switchboard.planner import run_agent
@@ -60,9 +61,9 @@ async def fetch_rows(agent, queries):
     return await in_parallel(fetch, queries)
 
 
-async def judge_all(cases, thinking):
+async def judge_all(cases, thinking, model):
     tasks = load_tasks()
-    verifier = build_verifier(thinking=thinking)
+    verifier = build_verifier(build_gemini(model), thinking)
 
     async def judge(case):
         task = tasks[case["id"]]
@@ -83,7 +84,7 @@ async def judge_all(cases, thinking):
             **verdict.model_dump(),
             "seconds": time.perf_counter() - start,
             "cost_usd": config.model_cost(
-                config.MODEL, spent.input_tokens, spent.cached_tokens, spent.output_tokens
+                model, spent.input_tokens, spent.cached_tokens, spent.output_tokens
             ),
         }
 
@@ -107,6 +108,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True, help="file name under runs/replay/")
     parser.add_argument("--thinking", default=THINKING_LEVEL, help="minimal, low, medium or high")
+    parser.add_argument("--model", default=config.MODEL, help="to try a stronger reviewer")
     args = parser.parse_args()
 
     REPLAY_DIR.mkdir(parents=True, exist_ok=True)
@@ -120,7 +122,7 @@ def main():
         cases_file.write_text(json.dumps(cases, indent=2))
     cases = json.loads(cases_file.read_text())
 
-    verdicts = asyncio.run(judge_all(cases, args.thinking))
+    verdicts = asyncio.run(judge_all(cases, args.thinking, args.model))
     if not verdicts:
         raise SystemExit("No query was judged.")
     lines = [json.dumps(verdict) + "\n" for verdict in verdicts]
