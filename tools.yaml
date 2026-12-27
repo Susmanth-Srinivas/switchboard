@@ -15,14 +15,16 @@ kind: tool
 name: list_tables
 type: bigquery-list-table-ids
 source: bigquery-readonly
-description: List the tables in a dataset.
+description: >-
+  List the tables in a dataset. Always pass the project too.
+  For bigquery-public-data.samples the project is bigquery-public-data and the dataset is samples.
 ---
 kind: tool
 name: get_schema
 type: bigquery-get-table-info
 source: bigquery-readonly
 description: >-
-  Get the columns and size of one table.
+  Get the columns and size of one table. Always pass the project too.
   For a sharded table, pass one real shard such as events_20210101.
 ---
 kind: tool
