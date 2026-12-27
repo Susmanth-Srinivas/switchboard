@@ -109,6 +109,7 @@ def test_second_try_after_no_query_adds_the_cost(serve):
     run, _ = ask([(PLAN,), (PLAN,), "There is 1."])
     assert run.sql == "SELECT 1 AS n"
     assert run.plans == [PLAN, PLAN]
+    assert run.replies_without_sql == ["None: I am not sure."]
     assert run.model_calls == MAX_MODEL_CALLS + 1 + 3
 
 

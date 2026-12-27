@@ -60,6 +60,7 @@ def evaluate(task, agent, warehouse, scorer):
         "final_error": final_error,
         "sql": run.sql,
         "plans": run.plans,
+        "replies_without_sql": run.replies_without_sql,
         "final_reply": run.final_reply,
         "finish_reason": run.finish_reason,
         "latency_seconds": latency,

@@ -36,6 +36,13 @@ from switchboard.baseline import add_usage, build_prompt
 # One call to plan and one to answer, with room for one refused plan and one more try.
 MAX_PLANNER_CALLS = 4
 
+# Goes between the question and the plan. Without the reminder, a plan that ends with "return the
+# month and the sales" reads like an order to reply with those values instead of a query.
+PLAN_HEADER = """
+A planner suggests these steps. It has not seen the tables, so change them if the data says so.
+Your final reply is still the query in one ```sql block.
+"""
+
 INSTRUCTION = """You plan how to answer a question about data. Other agents do the work.
 
 How to work:
@@ -101,7 +108,7 @@ class PlannerAgent:
             plan = message.parts[0].text
             plans.append(plan)
             del message.parts[:]
-            message.parts.extend([new_text_part(prompt), new_text_part(f"\nPlan:\n{plan}")])
+            message.parts.extend([new_text_part(prompt), new_text_part(PLAN_HEADER + plan)])
             return message, parameters
 
         async def save_result(context, response, event):
@@ -176,6 +183,8 @@ def to_agent_run(events, plans, remote_runs):
     for remote in remote_runs:
         run.sql = remote.sql
         run.result = remote.result
+        if remote.sql is None:
+            run.replies_without_sql.append(f"{remote.finish_reason}: {remote.final_reply}")
         run.tool_calls += remote.tool_calls
         run.model_calls += remote.model_calls
         run.input_tokens += remote.input_tokens
