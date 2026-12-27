@@ -3,13 +3,36 @@
 A multi agent system that answers plain English questions over BigQuery, scored on
 [Spider 2.0 Lite](https://github.com/xlang-ai/Spider2).
 
-Status: milestone 2. The single agent baseline has run on the dev split. The LangGraph SQL agent
-is built and has not been scored yet. This file only shows numbers from real runs.
+Status: milestone 2. The single agent baseline and the LangGraph SQL agent have both run on the
+dev split. This file only shows numbers from real runs.
 
 ## Dev results
 
-The single agent baseline on 28 dev questions, run on 2026-12-27. Both runs used the same prompt,
-tools and turn limit.
+All on the same 28 dev questions, run on 2026-12-27.
+
+### LangGraph SQL agent against the baseline
+
+Both use `gemini-3.5-flash-lite` with the same turn limit.
+
+| Metric | Baseline | LangGraph with MCP |
+| --- | --- | --- |
+| Execution accuracy | 19 of 28, 67.9 percent | 20 of 28, 71.4 percent |
+| Final queries that failed to run | 1 | 0 |
+| Tool call accuracy | 96.9 percent | 94.6 percent |
+| SQL errors per question | 0.25 | 0.14 |
+| Cost per question | $0.026 | $0.025 |
+| Latency p50 | 21 s | 19 s |
+| Latency p95 | 32 s | 34 s |
+| GiB scanned per question | 2.43 | 2.69 |
+
+The accuracy is about the same. The new agent won three questions and lost two, and one question
+(bq008) was right in a short trial run and wrong in this one, so a gap of one question is noise.
+
+Most of its failed tool calls, 9 of 13, came from leaving the project out of the dataset name.
+
+### Choice of model
+
+The baseline with two models. Both runs used the same prompt, tools and turn limit.
 
 | Metric | `gemini-3.5-flash-lite` | `gemini-3.8-flash` |
 | --- | --- | --- |
