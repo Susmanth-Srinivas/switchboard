@@ -3,8 +3,8 @@
 A multi agent system that answers plain English questions over BigQuery, scored on
 [Spider 2.0 Lite](https://github.com/xlang-ai/Spider2).
 
-Status: milestone 1. The single agent baseline and the eval harness are built and have run on
-the dev split. This file only shows numbers from real runs.
+Status: milestone 2. The single agent baseline has run on the dev split. The LangGraph SQL agent
+is built and has not been scored yet. This file only shows numbers from real runs.
 
 ## Dev results
 
@@ -32,7 +32,9 @@ points, so small differences mean little.
 
 | File | What it does |
 | --- | --- |
-| `switchboard/warehouse.py` | The only door to BigQuery. Dry run, SELECT only, byte cap. |
+| `switchboard/sql_agent.py` | The SQL agent as a LangGraph graph with three nodes. |
+| `tools.yaml` | MCP Toolbox config. The agent's three tools and their safety limits. |
+| `switchboard/warehouse.py` | BigQuery for the baseline and the scorer. Same limits. |
 | `switchboard/baseline.py` | One Gemini agent with three tools and no verifier. |
 | `switchboard/config.py` | Model, limits and list prices. |
 | `evals/benchmark.py` | Downloads the benchmark at a fixed commit. |
@@ -42,6 +44,33 @@ points, so small differences mean little.
 | `evals/run.py` | Runs an agent on a split and saves every question. |
 
 Start with [docs/setup.md](docs/setup.md). Run the tests with `uv run pytest`.
+
+## The SQL agent
+
+```mermaid
+flowchart LR
+    start((question)) --> call_model
+    call_model -- asks for tools --> run_tools --> call_model
+    call_model -- final SQL --> check_sql
+    check_sql -- it fails --> call_model
+    check_sql -- it runs --> done((answer))
+    run_tools -. MCP .-> toolbox[MCP Toolbox] --> bigquery[(BigQuery)]
+    check_sql -. MCP .-> toolbox
+```
+
+The agent has no BigQuery client. It reaches BigQuery only through the
+[MCP Toolbox](https://github.com/googleapis/mcp-toolbox) server, which dry runs each query,
+refuses anything but SELECT and caps the bytes at 20 GiB.
+
+What differs from the baseline:
+
+- `check_sql` never hands in a final query that has not run, unless the turns are used up.
+- Toolbox has no free way to read sample rows, so `get_schema` shows none. The agent has to query
+  for sample values.
+- Toolbox does not report bytes scanned. The harness measures them afterwards with a free dry run.
+- Toolbox hides the reason when BigQuery denies access, so the agent gets a general message.
+
+The model, the turn limit and the number of rows shown are the same.
 
 ## Metrics
 

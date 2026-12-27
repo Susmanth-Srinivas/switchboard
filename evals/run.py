@@ -2,6 +2,7 @@
 
   python -m evals.run --name baseline-dev --split dev --limit 3
   python -m evals.run --name baseline-dev --split dev
+  python -m evals.run --name langgraph-dev --split dev --agent langgraph
 
 Each finished question is saved right away. Running the same command again skips
 finished questions and retries the ones that failed for outside reasons.
@@ -20,6 +21,7 @@ from evals.metrics import summarize
 from evals.scorer import Scorer
 from switchboard import config
 from switchboard.baseline import MAX_MODEL_CALLS, BaselineAgent
+from switchboard.sql_agent import SqlAgent
 from switchboard.warehouse import QueryError, Warehouse
 
 
@@ -40,6 +42,7 @@ def evaluate(task, agent, warehouse, scorer):
         except QueryError as error:
             final_error = str(error)
     latency = time.perf_counter() - start
+    measure_bytes(run, warehouse)
 
     if final_error is None:
         correct = scorer.is_correct(task.id, result.rows)
@@ -69,6 +72,18 @@ def evaluate(task, agent, warehouse, scorer):
         "sql_errors": sum(call.name == "run_sql" and not call.ok for call in run.tool_calls),
         "trajectory": [asdict(call) for call in run.tool_calls],
     }
+
+
+def measure_bytes(run, warehouse):
+    """Fill in the bytes of queries that went through MCP, which does not report them.
+
+    A dry run is free and gives the same estimate the baseline records. It happens after the
+    clock stops, so it does not add to the latency.
+    """
+    for call in run.tool_calls:
+        ran = call.name == "run_sql" and call.ok and not call.args.get("dry_run")
+        if ran and call.bytes_scanned == 0:
+            call.bytes_scanned = warehouse.dry_run(call.args["sql"])
 
 
 def run_all(tasks, agent, warehouse, scorer, results_file, workers, max_cost):
@@ -112,6 +127,7 @@ def check_settings(run_dir, settings):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True, help="folder name under runs/")
+    parser.add_argument("--agent", choices=["baseline", "langgraph"], default="baseline")
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--final", action="store_true", help="needed for the test split")
     parser.add_argument("--limit", type=int, help="only the first N questions")
@@ -122,7 +138,7 @@ def main():
         raise SystemExit("The test split is for the final run only. Add --final if this is it.")
 
     warehouse = Warehouse()
-    agent = BaselineAgent(warehouse)
+    agent = SqlAgent() if args.agent == "langgraph" else BaselineAgent(warehouse)
     run_dir = Path("runs") / args.name
     run_dir.mkdir(parents=True, exist_ok=True)
     check_settings(

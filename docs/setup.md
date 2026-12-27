@@ -134,3 +134,23 @@ uv run python -m evals.run --name baseline-dev --split dev
 ```
 
 Look at the cost of the three question run before you start the full one.
+
+## 7. Run the LangGraph agent
+
+This agent gets its tools from an MCP Toolbox server, so start that first. `uvx` downloads the
+server the first time. It listens on your machine only. Leave it running in its own terminal:
+
+```bash
+source .env
+uvx toolbox-server@1.21.0 --config tools.yaml --port 5050 --allowed-hosts 127.0.0.1:5050
+```
+
+In a second terminal, run three questions, then all of dev:
+
+```bash
+source .env
+uv run python -m evals.run --name langgraph-smoke --split dev --limit 3 --agent langgraph
+uv run python -m evals.run --name langgraph-dev --split dev --agent langgraph
+```
+
+Stop the server with Ctrl C when you are done.
