@@ -14,21 +14,22 @@ All on the same 28 dev questions, run on 2026-12-27.
 
 Both use `gemini-3.5-flash-lite` with the same turn limit.
 
-| Metric | Baseline | LangGraph with MCP |
-| --- | --- | --- |
-| Execution accuracy | 19 of 28, 67.9 percent | 20 of 28, 71.4 percent |
-| Final queries that failed to run | 1 | 0 |
-| Tool call accuracy | 96.9 percent | 94.6 percent |
-| SQL errors per question | 0.25 | 0.14 |
-| Cost per question | $0.026 | $0.025 |
-| Latency p50 | 21 s | 19 s |
-| Latency p95 | 32 s | 34 s |
-| GiB scanned per question | 2.43 | 2.69 |
+| Metric | Baseline | LangGraph, first run | LangGraph, current |
+| --- | --- | --- | --- |
+| Execution accuracy | 19 of 28, 67.9 percent | 20 of 28, 71.4 percent | 19 of 28, 67.9 percent |
+| Final queries that failed to run | 1 | 0 | 0 |
+| Tool call accuracy | 96.9 percent | 94.6 percent | 95.3 percent |
+| SQL errors per question | 0.25 | 0.14 | 0.32 |
+| Cost per question | $0.026 | $0.025 | $0.023 |
+| Latency p50 | 21 s | 19 s | 20 s |
+| Latency p95 | 32 s | 34 s | 48 s |
+| GiB scanned per question | 2.43 | 2.69 | 2.26 |
 
-The accuracy is about the same. The new agent won three questions and lost two, and one question
-(bq008) was right in a short trial run and wrong in this one, so a gap of one question is noise.
+The accuracy is the same as the baseline. Five questions changed between the two LangGraph runs,
+two for the better and three for the worse, so a gap of one or two questions is noise.
 
-Most of its failed tool calls, 9 of 13, came from leaving the project out of the dataset name.
+Between the runs, only the tool descriptions changed. In the first run, 9 of the 13 failed tool
+calls had a missing or misplaced project. In the current run, 2 of 11 did.
 
 ### Choice of model
 
