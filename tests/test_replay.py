@@ -1,6 +1,8 @@
+import asyncio
 import json
 
-from evals.replay_verifier import collect_queries, summarize_verdicts
+from evals.replay_verifier import collect_queries, fetch_rows, summarize_verdicts
+from tests.test_sql_agent import make_agent
 
 
 def test_queries_are_collected_once_and_only_from_dev(tmp_path):
@@ -27,6 +29,16 @@ def test_queries_are_collected_once_and_only_from_dev(tmp_path):
         ("SELECT 2", False),
         ("SELECT 3", True),
     ]
+
+
+def test_rows_are_fetched_for_each_query_in_order():
+    queries = [{"id": "bq1", "sql": f"SELECT {word}", "correct": True} for word in ["1", "bad"]]
+    cases = asyncio.run(fetch_rows(make_agent([]), queries))
+    assert [(case["ok"], case["text"]) for case in cases] == [
+        (True, '{"n":1}'),
+        (False, "Syntax error"),
+    ]
+    assert cases[0]["sql"] == "SELECT 1"
 
 
 def test_verdicts_are_counted():

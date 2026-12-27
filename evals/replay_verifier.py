@@ -50,9 +50,8 @@ async def in_parallel(function, items):
     return await asyncio.gather(*[work(item) for item in items])
 
 
-async def fetch_rows(queries):
+async def fetch_rows(agent, queries):
     """Run each query the way the SQL agent does, so the verifier sees the same text."""
-    agent = SqlAgent()
 
     async def fetch(query):
         ok, text = await agent.call_tool("run_sql", {"sql": query["sql"]})
@@ -115,7 +114,10 @@ def main():
     if not cases_file.exists():
         dev = json.loads(SPLIT_FILE.read_text())["dev"]
         queries = collect_queries(sorted(Path("runs").glob("*-dev*/results.jsonl")), dev)
-        cases_file.write_text(json.dumps(asyncio.run(fetch_rows(queries)), indent=2))
+        # The agent is made here, outside asyncio.run, because it starts its own event loop
+        # to load the tools.
+        cases = asyncio.run(fetch_rows(SqlAgent(), queries))
+        cases_file.write_text(json.dumps(cases, indent=2))
     cases = json.loads(cases_file.read_text())
 
     verdicts = asyncio.run(judge_all(cases, args.thinking))
