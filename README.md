@@ -3,8 +3,9 @@
 A multi agent system that answers plain English questions over BigQuery, scored on
 [Spider 2.0 Lite](https://github.com/xlang-ai/Spider2).
 
-Status: milestone 2. The single agent baseline and the LangGraph SQL agent have both run on the
-dev split. This file only shows numbers from real runs.
+Status: milestone 3. The single agent baseline and the LangGraph SQL agent have both run on the
+dev split. The ADK planner works but has not been scored yet. This file only shows numbers from
+real runs.
 
 ## Dev results
 
@@ -56,6 +57,8 @@ points, so small differences mean little.
 
 | File | What it does |
 | --- | --- |
+| `switchboard/planner.py` | The ADK planner. Calls the SQL agent over A2A. |
+| `switchboard/sql_agent_server.py` | The SQL agent's A2A server and agent card. |
 | `switchboard/sql_agent.py` | The SQL agent as a LangGraph graph with three nodes. |
 | `tools.yaml` | MCP Toolbox config. The agent's three tools and their safety limits. |
 | `switchboard/warehouse.py` | BigQuery for the baseline and the scorer. Same limits. |
@@ -68,6 +71,36 @@ points, so small differences mean little.
 | `evals/run.py` | Runs an agent on a split and saves every question. |
 
 Start with [docs/setup.md](docs/setup.md). Run the tests with `uv run pytest`.
+
+## The planner and A2A
+
+```mermaid
+flowchart LR
+    user((question)) --> planner[Planner, ADK]
+    planner -- question and plan, A2A --> sql[SQL agent, LangGraph]
+    sql -- query and rows, A2A --> planner
+    sql -. MCP .-> toolbox[MCP Toolbox] --> bigquery[(BigQuery)]
+    planner --> done((answer))
+```
+
+The two agents are separate programs in different frameworks. All they share is the A2A protocol
+over HTTP.
+
+1. On startup the planner downloads the SQL agent's card from `/.well-known/agent-card.json`. The
+   description and skills on the card become the tool description its model reads.
+2. For each question the model writes a short plan and calls the SQL agent.
+3. The A2A message holds the user's exact question, then the plan. Code adds the question, not the
+   model, so no detail gets lost in a rewrite.
+4. The SQL agent answers with a finished task. Its artifact has text for the planner's model, and
+   data with the SQL, tool calls and tokens for the harness.
+5. The planner answers in plain English. The harness scores the SQL agent's query as it was sent.
+
+Choices worth knowing:
+
+- The remote agent is a tool of the planner, not a sub agent. A sub agent would take over the
+  conversation, and the planner has to get control back to check or retry.
+- The planner gets three model calls at most, so it cannot keep delegating.
+- If the SQL agent has an outage, the task is marked failed and the question is not scored.
 
 ## The SQL agent
 

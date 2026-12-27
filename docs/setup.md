@@ -154,3 +154,31 @@ uv run python -m evals.run --name langgraph-dev --split dev --agent langgraph
 ```
 
 Stop the server with Ctrl C when you are done.
+
+## 8. Run the planner over A2A
+
+This takes three terminals. Start the Toolbox server from step 7 in the first one.
+
+In the second, start the SQL agent as an A2A server on port 8001. It listens on your machine only:
+
+```bash
+source .env
+uv run python -m switchboard.sql_agent_server
+```
+
+In the third, read its agent card, then ask the planner one question:
+
+```bash
+source .env
+curl -s http://127.0.0.1:8001/.well-known/agent-card.json
+uv run python -m switchboard.planner "Which corpus has the most distinct words?" bigquery-public-data.samples
+```
+
+Then run three questions, then all of dev:
+
+```bash
+uv run python -m evals.run --name planner-smoke --split dev --limit 3 --agent planner
+uv run python -m evals.run --name planner-dev --split dev --agent planner
+```
+
+Restart the SQL agent server after changing its code. Stop both servers with Ctrl C.

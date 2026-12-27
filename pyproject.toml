@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Multi agent question answering over BigQuery, scored on Spider 2.0 Lite"
 requires-python = ">=3.12"
 dependencies = [
+    "a2a-sdk[http-server]>=1.4",
     "db-dtypes>=1.3",
+    "google-adk[a2a]>=2.17",
     "google-cloud-bigquery>=3.47",
     "google-genai>=3.12",
     "langchain-google-genai>=4.6.1",
@@ -12,6 +14,8 @@ dependencies = [
     "langgraph>=1.3.6",
     "pandas>=2.2",
     "pyyaml>=6.0.5",
+    "starlette>=1.3",
+    "uvicorn>=0.30",
 ]
 
 [dependency-groups]

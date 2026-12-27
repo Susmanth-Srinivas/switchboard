@@ -58,6 +58,7 @@ class State(TypedDict):
     # Annotated tells LangGraph how to merge what a node returns. Both lists grow.
     messages: Annotated[list, add_messages]
     tool_calls: Annotated[list[ToolCall], operator.add]
+    results: Annotated[dict[str, str], operator.or_]  # each query that ran, and its rows
     sql: str | None  # the final answer
 
 
@@ -117,9 +118,12 @@ class SqlAgent:
     async def run_tools(self, state):
         messages = []
         records = []
+        results = {}
         for call in state["messages"][-1].tool_calls:
             ok, text = await self.call_tool(call["name"], call["args"])
             records.append(ToolCall(call["name"], call["args"], ok, error=None if ok else text))
+            if ok and call["name"] == "run_sql" and not call["args"].get("dry_run"):
+                results[call["args"]["sql"].strip()] = text
             messages.append(
                 ToolMessage(
                     f"{text}\n\nTurns left: {turns_left(state)}",
@@ -128,13 +132,13 @@ class SqlAgent:
                     status="success" if ok else "error",
                 )
             )
-        return {"messages": messages, "tool_calls": records}
+        return {"messages": messages, "tool_calls": records, "results": results}
 
     async def check_sql(self, state):
         """Never hand in SQL that has not run. Send any error back to the model."""
         sql = extract_sql(state["messages"][-1].text)
         # With no turns left the model cannot fix anything, so there is no point in checking.
-        if turns_left(state) == 0 or sql in queries_that_ran(state):
+        if turns_left(state) == 0 or sql in state["results"]:
             return {"sql": sql}
 
         records = []
@@ -144,7 +148,7 @@ class SqlAgent:
             ok, text = await self.call_tool("run_sql", {"sql": sql})
             records.append(ToolCall("run_sql", {"sql": sql}, ok, error=None if ok else text))
             if ok:
-                return {"sql": sql, "tool_calls": records}
+                return {"sql": sql, "tool_calls": records, "results": {sql: text}}
             problem = f"Your final query failed: {text}"
         feedback = f"{problem}\nFix it and reply again. Turns left: {turns_left(state)}"
         return {"messages": [HumanMessage(feedback)], "tool_calls": records}
@@ -176,13 +180,13 @@ class SqlAgent:
 
     def answer(self, question, datasets, notes=""):
         """Same signature and same return type as the baseline, so evals/run.py can score it."""
-        start = {
-            "messages": [HumanMessage(build_prompt(question, datasets, notes))],
-            "tool_calls": [],
-            "sql": None,
-        }
+        return asyncio.run(self.run(build_prompt(question, datasets, notes)))
+
+    async def run(self, prompt):
+        """The async version, for the A2A server, which already has an event loop."""
+        start = {"messages": [HumanMessage(prompt)], "tool_calls": [], "results": {}, "sql": None}
         # The limit counts steps through the graph. Ours stops itself after MAX_MODEL_CALLS.
-        end = asyncio.run(self.graph.ainvoke(start, {"recursion_limit": 3 * MAX_MODEL_CALLS}))
+        end = await self.graph.ainvoke(start, {"recursion_limit": 3 * MAX_MODEL_CALLS})
         return to_agent_run(end)
 
 
@@ -206,18 +210,11 @@ def model_replies(state):
     return [message for message in state["messages"] if isinstance(message, AIMessage)]
 
 
-def queries_that_ran(state):
-    return {
-        call.args["sql"].strip()
-        for call in state["tool_calls"]
-        if call.name == "run_sql" and call.ok and not call.args.get("dry_run")
-    }
-
-
 def to_agent_run(state):
     replies = model_replies(state)
     run = AgentRun(
         sql=state["sql"],
+        result=state["results"].get(state["sql"]),
         final_reply=replies[-1].text,
         finish_reason=replies[-1].response_metadata.get("finish_reason"),
         tool_calls=state["tool_calls"],

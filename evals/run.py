@@ -3,6 +3,7 @@
   python -m evals.run --name baseline-dev --split dev --limit 3
   python -m evals.run --name baseline-dev --split dev
   python -m evals.run --name langgraph-dev --split dev --agent langgraph
+  python -m evals.run --name planner-dev --split dev --agent planner
 
 Each finished question is saved right away. Running the same command again skips
 finished questions and retries the ones that failed for outside reasons.
@@ -21,6 +22,7 @@ from evals.metrics import summarize
 from evals.scorer import Scorer
 from switchboard import config
 from switchboard.baseline import MAX_MODEL_CALLS, BaselineAgent
+from switchboard.planner import PlannerAgent
 from switchboard.sql_agent import SqlAgent
 from switchboard.warehouse import QueryError, Warehouse
 
@@ -57,6 +59,7 @@ def evaluate(task, agent, warehouse, scorer):
         "correct": correct,
         "final_error": final_error,
         "sql": run.sql,
+        "plans": run.plans,
         "final_reply": run.final_reply,
         "finish_reason": run.finish_reason,
         "latency_seconds": latency,
@@ -127,7 +130,7 @@ def check_settings(run_dir, settings):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True, help="folder name under runs/")
-    parser.add_argument("--agent", choices=["baseline", "langgraph"], default="baseline")
+    parser.add_argument("--agent", choices=["baseline", "langgraph", "planner"], default="baseline")
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--final", action="store_true", help="needed for the test split")
     parser.add_argument("--limit", type=int, help="only the first N questions")
@@ -138,7 +141,12 @@ def main():
         raise SystemExit("The test split is for the final run only. Add --final if this is it.")
 
     warehouse = Warehouse()
-    agent = SqlAgent() if args.agent == "langgraph" else BaselineAgent(warehouse)
+    if args.agent == "planner":
+        agent = PlannerAgent()
+    elif args.agent == "langgraph":
+        agent = SqlAgent()
+    else:
+        agent = BaselineAgent(warehouse)
     run_dir = Path("runs") / args.name
     run_dir.mkdir(parents=True, exist_ok=True)
     check_settings(
