@@ -101,7 +101,7 @@ Choices worth knowing:
   conversation, and the planner has to get control back to check or retry.
 - Code refuses a plan that contains SQL. In a three question trial on dev, the planner wrote
   SQL for two of them without seeing the tables, and the SQL agent tested that instead of exploring.
-- Code allows a second call only when the first one gave no query, and the planner gets four model
+- Once there is a query, code turns the tool off, so the planner has to answer. It gets four model
   calls at most.
 - If the SQL agent has an outage, the task is marked failed and the question is not scored.
 

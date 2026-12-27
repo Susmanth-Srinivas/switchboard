@@ -86,11 +86,14 @@ class PlannerAgent:
 
         def check_request(tool, args, tool_context):
             """ADK calls this before the tool. Returning text skips the call."""
-            if remote_runs and remote_runs[-1].sql:
-                return "You already have a query and its rows. Answer the user now."
             if "SELECT" in args.get("request", ""):
-                return (
-                    "Refused. The request has SQL in it. Send the steps in plain English."
+                return "Refused. The request has SQL in it. Send the steps in plain English."
+
+        def answer_when_done(callback_context, llm_request):
+            """ADK calls this before the model. Once there is a query, turn the tool off."""
+            if remote_runs and remote_runs[-1].sql:
+                llm_request.config.tool_config = types.ToolConfig(
+                    function_calling_config=types.FunctionCallingConfig(mode="NONE")
                 )
 
         async def add_question(context, message, parameters):
@@ -124,6 +127,7 @@ class PlannerAgent:
             instruction=INSTRUCTION,
             tools=[AgentTool(sql_agent)],
             before_tool_callback=check_request,
+            before_model_callback=answer_when_done,
         )
         events = await run_agent(planner, prompt)
         return to_agent_run(events, plans, remote_runs)

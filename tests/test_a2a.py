@@ -112,12 +112,11 @@ def test_second_try_after_no_query_adds_the_cost(serve):
     assert run.model_calls == MAX_MODEL_CALLS + 1 + 3
 
 
-def test_no_second_call_once_there_is_a_query(serve):
+def test_tool_is_turned_off_once_there_is_a_query(serve):
     serve([FINAL])
-    run, llm = ask([(PLAN,), (PLAN,), "There is 1."])
-    assert run.plans == [PLAN]
-    assert run.final_reply == "There is 1."
-    assert "already have a query" in str(llm.requests[2].contents[-1])
+    _, llm = ask([(PLAN,), "There is 1."])
+    assert llm.requests[0].config.tool_config is None
+    assert llm.requests[1].config.tool_config.function_calling_config.mode == "NONE"
 
 
 def test_plan_with_sql_is_refused(serve):
@@ -128,9 +127,9 @@ def test_plan_with_sql_is_refused(serve):
 
 
 def test_planner_cannot_go_on_forever(serve):
-    serve([FINAL])
-    run, llm = ask([(PLAN,)] * 10)
-    assert run.sql == "SELECT 1 AS n"
+    serve([])
+    run, llm = ask([("SELECT 1",)] * 10)
+    assert run.sql is None
     assert len(llm.requests) == MAX_PLANNER_CALLS
 
 
