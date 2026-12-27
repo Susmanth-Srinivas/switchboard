@@ -210,6 +210,8 @@ def test_verifier_passes_a_good_query(serve, serve_verifier):
     # The verifier sees the question, the query and the rows.
     [request] = verifier_llm.requests
     text = str(request.contents)
+    # The real client raises an error on part metadata, which the fake model would not notice.
+    assert all(part.part_metadata is None for c in request.contents for part in c.parts)
     assert "How many?" in text and "Some notes." in text
     assert "SELECT 1 AS n" in text and '{"n":1}' in text
 

@@ -52,12 +52,25 @@ class Verdict(BaseModel):
     feedback: str = Field(description="What to fix, in one or two sentences. Empty if it passed.")
 
 
+def drop_part_metadata(callback_context, llm_request):
+    """ADK calls this before the model.
+
+    ADK marks the text that arrives over A2A with metadata, and Gemini on Google Cloud refuses
+    any request that has it. ADK only removes it by itself when an environment variable says that
+    Google Cloud is in use, and we say that in code instead.
+    """
+    for content in llm_request.contents:
+        for part in content.parts:
+            part.part_metadata = None
+
+
 def build_verifier(llm=None):
     return LlmAgent(
         name="verifier",
         model=llm or build_gemini(),
         instruction=INSTRUCTION,
         output_schema=Verdict,  # Gemini has to reply with JSON in this shape
+        before_model_callback=drop_part_metadata,
     )
 
 
