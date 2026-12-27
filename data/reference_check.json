@@ -1,0 +1,570 @@
+{
+  "bq011": {
+    "status": "match",
+    "bytes": 52618528
+  },
+  "bq010": {
+    "status": "match",
+    "bytes": 41945846
+  },
+  "bq009": {
+    "status": "mismatch",
+    "bytes": 9395844
+  },
+  "bq001": {
+    "status": "refused",
+    "detail": "Only one SELECT statement is allowed, got SCRIPT."
+  },
+  "bq002": {
+    "status": "refused",
+    "detail": "Only one SELECT statement is allowed, got SCRIPT."
+  },
+  "bq003": {
+    "status": "mismatch",
+    "bytes": 10547723
+  },
+  "bq004": {
+    "status": "mismatch",
+    "bytes": 41916494
+  },
+  "bq008": {
+    "status": "match",
+    "bytes": 16476349
+  },
+  "bq269": {
+    "status": "match",
+    "bytes": 5279247
+  },
+  "bq268": {
+    "status": "match",
+    "bytes": 36214026
+  },
+  "bq270": {
+    "status": "mismatch",
+    "bytes": 4639414
+  },
+  "bq275": {
+    "status": "mismatch",
+    "bytes": 36214026
+  },
+  "bq374": {
+    "status": "refused",
+    "detail": "Unrecognized name: totals at [8:9]"
+  },
+  "bq234": {
+    "status": "match",
+    "bytes": 726363649
+  },
+  "bq235": {
+    "status": "match",
+    "bytes": 16478311
+  },
+  "bq172": {
+    "status": "match",
+    "bytes": 866544269
+  },
+  "bq354": {
+    "status": "mismatch",
+    "bytes": 7490146249
+  },
+  "bq355": {
+    "status": "match",
+    "bytes": 4054677839
+  },
+  "bq032": {
+    "status": "match",
+    "bytes": 41649329
+  },
+  "bq119": {
+    "status": "match",
+    "bytes": 44764697
+  },
+  "bq419": {
+    "status": "match",
+    "bytes": 2182367
+  },
+  "bq042": {
+    "status": "match",
+    "bytes": 4071740886
+  },
+  "bq394": {
+    "status": "match",
+    "bytes": 2854688960
+  },
+  "bq357": {
+    "status": "match",
+    "bytes": 10521537696
+  },
+  "bq045": {
+    "status": "mismatch",
+    "bytes": 129270305
+  },
+  "bq290": {
+    "status": "mismatch",
+    "bytes": 125759787
+  },
+  "bq031": {
+    "status": "mismatch",
+    "bytes": 180400503
+  },
+  "bq392": {
+    "status": "match",
+    "bytes": 108748590
+  },
+  "bq034": {
+    "status": "mismatch",
+    "bytes": 6355954
+  },
+  "bq383": {
+    "status": "match",
+    "bytes": 4885969819
+  },
+  "bq053": {
+    "status": "match",
+    "bytes": 40502429
+  },
+  "bq021": {
+    "status": "match",
+    "bytes": 7318112036
+  },
+  "bq185": {
+    "status": "mismatch",
+    "bytes": 6500787559
+  },
+  "bq098": {
+    "status": "mismatch",
+    "bytes": 16366161643
+  },
+  "bq039": {
+    "status": "mismatch",
+    "bytes": 16991333258
+  },
+  "bq203": {
+    "status": "mismatch",
+    "bytes": 41766
+  },
+  "bq035": {
+    "status": "match",
+    "bytes": 31478512
+  },
+  "bq081": {
+    "status": "match",
+    "bytes": 133567344
+  },
+  "bq339": {
+    "status": "match",
+    "bytes": 47291830
+  },
+  "bq400": {
+    "status": "match",
+    "bytes": 45096039
+  },
+  "bq059": {
+    "status": "match",
+    "bytes": 154686441
+  },
+  "bq376": {
+    "status": "match",
+    "bytes": 34902906
+  },
+  "bq025": {
+    "status": "match",
+    "bytes": 119625006
+  },
+  "bq115": {
+    "status": "match",
+    "bytes": 119625006
+  },
+  "bq018": {
+    "status": "match",
+    "bytes": 529563000
+  },
+  "bq086": {
+    "status": "mismatch",
+    "bytes": 916419122
+  },
+  "bq085": {
+    "status": "match",
+    "bytes": 460047664
+  },
+  "bq130": {
+    "status": "mismatch",
+    "bytes": 139739332
+  },
+  "bq087": {
+    "status": "match",
+    "bytes": 64330196
+  },
+  "bq088": {
+    "status": "match",
+    "bytes": 71099
+  },
+  "bq089": {
+    "status": "match",
+    "bytes": 37971091
+  },
+  "bq407": {
+    "status": "mismatch",
+    "bytes": 275441496
+  },
+  "bq060": {
+    "status": "match",
+    "bytes": 471139
+  },
+  "bq338": {
+    "status": "match",
+    "bytes": 4275666
+  },
+  "bq061": {
+    "status": "match",
+    "bytes": 3260119
+  },
+  "bq064": {
+    "status": "mismatch",
+    "bytes": 2161172803
+  },
+  "bq198": {
+    "status": "match",
+    "bytes": 2077952
+  },
+  "bq428": {
+    "status": "match",
+    "bytes": 421694124
+  },
+  "bq144": {
+    "status": "match",
+    "bytes": 203354
+  },
+  "bq113": {
+    "status": "match",
+    "bytes": 435442
+  },
+  "bq112": {
+    "status": "mismatch",
+    "bytes": 70858270
+  },
+  "bq406": {
+    "status": "mismatch",
+    "bytes": 3213
+  },
+  "bq022": {
+    "status": "mismatch",
+    "bytes": 3371441736
+  },
+  "bq362": {
+    "status": "mismatch",
+    "bytes": 5501635422
+  },
+  "bq363": {
+    "status": "mismatch",
+    "bytes": 3371441736
+  },
+  "bq076": {
+    "status": "mismatch",
+    "bytes": 244420382
+  },
+  "bq077": {
+    "status": "match",
+    "bytes": 244420382
+  },
+  "bq109": {
+    "status": "refused",
+    "detail": "Access Denied: Table open-targets-genetics:genetics.studies: User does not have permission to query table open-targets-genetics:genetics.studies, or perhaps it does not exist."
+  },
+  "bq090": {
+    "status": "mismatch",
+    "bytes": 48216403
+  },
+  "bq442": {
+    "status": "match",
+    "bytes": 112163143
+  },
+  "bq096": {
+    "status": "refused",
+    "detail": "Query would scan 174.8 GiB and the limit is 20 GiB. Select fewer columns or filter on the partition or table suffix."
+  },
+  "bq102": {
+    "status": "mismatch",
+    "bytes": 1493913345
+  },
+  "bq103": {
+    "status": "mismatch",
+    "bytes": 1023119
+  },
+  "bq105": {
+    "status": "mismatch",
+    "bytes": 28715576
+  },
+  "bq396": {
+    "status": "match",
+    "bytes": 1176156
+  },
+  "bq097": {
+    "status": "match",
+    "bytes": 813792
+  },
+  "bq120": {
+    "status": "match",
+    "bytes": 1023566
+  },
+  "bq110": {
+    "status": "mismatch",
+    "bytes": 156174
+  },
+  "bq395": {
+    "status": "match",
+    "bytes": 66383
+  },
+  "bq352": {
+    "status": "match",
+    "bytes": 156404
+  },
+  "bq074": {
+    "status": "match",
+    "bytes": 1238711
+  },
+  "bq066": {
+    "status": "mismatch",
+    "bytes": 341127
+  },
+  "bq114": {
+    "status": "match",
+    "bytes": 594176196
+  },
+  "bq123": {
+    "status": "mismatch",
+    "bytes": 912707936
+  },
+  "bq280": {
+    "status": "match",
+    "bytes": 1083618211
+  },
+  "bq300": {
+    "status": "refused",
+    "detail": "Query would scan 35.7 GiB and the limit is 20 GiB. Select fewer columns or filter on the partition or table suffix."
+  },
+  "bq301": {
+    "status": "match",
+    "bytes": 3942705550
+  },
+  "bq302": {
+    "status": "match",
+    "bytes": 817706334
+  },
+  "bq303": {
+    "status": "match",
+    "bytes": 4339203198
+  },
+  "bq304": {
+    "status": "refused",
+    "detail": "Query would scan 35.7 GiB and the limit is 20 GiB. Select fewer columns or filter on the partition or table suffix."
+  },
+  "bq310": {
+    "status": "refused",
+    "detail": "Query would scan 35.5 GiB and the limit is 20 GiB. Select fewer columns or filter on the partition or table suffix."
+  },
+  "bq308": {
+    "status": "mismatch",
+    "bytes": 912707936
+  },
+  "bq309": {
+    "status": "refused",
+    "detail": "Query would scan 35.9 GiB and the limit is 20 GiB. Select fewer columns or filter on the partition or table suffix."
+  },
+  "bq124": {
+    "status": "match",
+    "bytes": 1298588322
+  },
+  "bq126": {
+    "status": "match",
+    "bytes": 53160600
+  },
+  "bq366": {
+    "status": "mismatch",
+    "bytes": 13539690
+  },
+  "bq414": {
+    "status": "mismatch",
+    "bytes": 16680083
+  },
+  "bq204": {
+    "status": "mismatch",
+    "bytes": 4601084
+  },
+  "bq389": {
+    "status": "match",
+    "bytes": 2051657358
+  },
+  "bq199": {
+    "status": "match",
+    "bytes": 1479219517
+  },
+  "bq218": {
+    "status": "mismatch",
+    "bytes": 1332163211
+  },
+  "bq049": {
+    "status": "match",
+    "bytes": 1788170463
+  },
+  "bq360": {
+    "status": "mismatch",
+    "bytes": 201134614
+  },
+  "bq286": {
+    "status": "match",
+    "bytes": 194873810
+  },
+  "bq143": {
+    "status": "match",
+    "bytes": 6679297633
+  },
+  "bq161": {
+    "status": "match",
+    "bytes": 71183110
+  },
+  "bq151": {
+    "status": "mismatch",
+    "bytes": 71183110
+  },
+  "bq279": {
+    "status": "match",
+    "bytes": 46632584
+  },
+  "bq281": {
+    "status": "match",
+    "bytes": 245600742
+  },
+  "bq282": {
+    "status": "match",
+    "bytes": 41254972
+  },
+  "bq006": {
+    "status": "match",
+    "bytes": 2723396
+  },
+  "bq284": {
+    "status": "match",
+    "bytes": 4992626
+  },
+  "bq413": {
+    "status": "match",
+    "bytes": 83971157
+  },
+  "bq425": {
+    "status": "mismatch",
+    "bytes": 21751651
+  },
+  "bq430": {
+    "status": "mismatch",
+    "bytes": 1131558128
+  },
+  "bq285": {
+    "status": "match",
+    "bytes": 3651644
+  },
+  "bq330": {
+    "status": "mismatch",
+    "bytes": 2870495505
+  },
+  "bq398": {
+    "status": "match",
+    "bytes": 217359590
+  },
+  "bq399": {
+    "status": "match",
+    "bytes": 301343349
+  },
+  "bq227": {
+    "status": "refused",
+    "detail": "Access Denied: Table bigquery-public-data:london_crime.crime_by_lsoa: User does not have permission to query table bigquery-public-data:london_crime.crime_by_lsoa, or perhaps it does not exist."
+  },
+  "bq232": {
+    "status": "refused",
+    "detail": "Access Denied: Table bigquery-public-data:london_crime.crime_by_lsoa: User does not have permission to query table bigquery-public-data:london_crime.crime_by_lsoa, or perhaps it does not exist."
+  },
+  "bq228": {
+    "status": "refused",
+    "detail": "Access Denied: Table bigquery-public-data:london_crime.crime_by_lsoa: User does not have permission to query table bigquery-public-data:london_crime.crime_by_lsoa, or perhaps it does not exist."
+  },
+  "bq424": {
+    "status": "mismatch",
+    "bytes": 119117858
+  },
+  "bq327": {
+    "status": "match",
+    "bytes": 217359590
+  },
+  "bq328": {
+    "status": "match",
+    "bytes": 238358290
+  },
+  "bq403": {
+    "status": "match",
+    "bytes": 28579232
+  },
+  "bq397": {
+    "status": "mismatch",
+    "bytes": 17272716
+  },
+  "bq402": {
+    "status": "mismatch",
+    "bytes": 20455414
+  },
+  "ga001": {
+    "status": "match",
+    "bytes": 108233299
+  },
+  "ga002": {
+    "status": "match",
+    "bytes": 259243376
+  },
+  "ga003": {
+    "status": "match",
+    "bytes": 10092083
+  },
+  "ga004": {
+    "status": "mismatch",
+    "bytes": 54430132
+  },
+  "ga008": {
+    "status": "mismatch",
+    "bytes": 64480454
+  },
+  "ga017": {
+    "status": "match",
+    "bytes": 379355012
+  },
+  "ga018": {
+    "status": "mismatch",
+    "bytes": 8423214
+  },
+  "ga010": {
+    "status": "match",
+    "bytes": 592954086
+  },
+  "ga012": {
+    "status": "mismatch",
+    "bytes": 2748021
+  },
+  "ga019": {
+    "status": "mismatch",
+    "bytes": 183563999
+  },
+  "ga028": {
+    "status": "mismatch",
+    "bytes": 389489198
+  },
+  "ga020": {
+    "status": "mismatch",
+    "bytes": 343889198
+  },
+  "ga021": {
+    "status": "mismatch",
+    "bytes": 343889198
+  },
+  "ga022": {
+    "status": "mismatch",
+    "bytes": 87194181
+  }
+}

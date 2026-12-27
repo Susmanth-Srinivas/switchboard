@@ -1,0 +1,159 @@
+"""Run an agent on a split and score it.
+
+  python -m evals.run --name baseline-dev --split dev --limit 3
+  python -m evals.run --name baseline-dev --split dev
+
+Each finished question is saved right away. Running the same command again skips
+finished questions and retries the ones that failed for outside reasons.
+"""
+
+import argparse
+import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+from pathlib import Path
+
+from evals.benchmark import SPLIT_FILE, load_tasks
+from evals.metrics import summarize
+from evals.scorer import Scorer
+from switchboard import config
+from switchboard.baseline import MAX_MODEL_CALLS, BaselineAgent
+from switchboard.warehouse import QueryError, Warehouse
+
+
+def evaluate(task, agent, warehouse, scorer):
+    """Run one question. The agent never sees the gold answer."""
+    start = time.perf_counter()
+    run = agent.answer(task.question, task.datasets, task.notes)
+
+    correct = False
+    final_error = None
+    final_bytes = 0
+    if run.sql is None:
+        final_error = "The agent gave no final SQL."
+    else:
+        try:
+            result = warehouse.run_select(run.sql)
+            final_bytes = result.bytes_scanned
+        except QueryError as error:
+            final_error = str(error)
+    latency = time.perf_counter() - start
+
+    if final_error is None:
+        correct = scorer.is_correct(task.id, result.rows)
+
+    bytes_scanned = final_bytes + sum(call.bytes_scanned for call in run.tool_calls)
+    model_usd = config.model_cost(
+        agent.model, run.input_tokens, run.cached_tokens, run.output_tokens
+    )
+    return {
+        "id": task.id,
+        "database": task.database,
+        "correct": correct,
+        "final_error": final_error,
+        "sql": run.sql,
+        "final_reply": run.final_reply,
+        "finish_reason": run.finish_reason,
+        "latency_seconds": latency,
+        "cost_usd": model_usd + config.query_cost(bytes_scanned),
+        "bytes_scanned": bytes_scanned,
+        "model_calls": run.model_calls,
+        "input_tokens": run.input_tokens,
+        "cached_tokens": run.cached_tokens,
+        "output_tokens": run.output_tokens,
+        "verifier_retries": run.verifier_retries,
+        "tool_calls": len(run.tool_calls),
+        "tool_calls_ok": sum(call.ok for call in run.tool_calls),
+        "sql_errors": sum(call.name == "run_sql" and not call.ok for call in run.tool_calls),
+        "trajectory": [asdict(call) for call in run.tool_calls],
+    }
+
+
+def run_all(tasks, agent, warehouse, scorer, results_file, workers, max_cost):
+    """Evaluate the tasks that are not in results_file yet. Returns all records."""
+    records = []
+    if results_file.exists():
+        records = [json.loads(line) for line in results_file.read_text().splitlines()]
+    done = {record["id"] for record in records}
+    lock = threading.Lock()
+
+    def work(task):
+        with lock:
+            spent = sum(record["cost_usd"] for record in records)
+        if spent >= max_cost:
+            print(f"{task.id} skipped, the run reached its cost limit", flush=True)
+            return
+        try:
+            record = evaluate(task, agent, warehouse, scorer)
+        except Exception as error:  # an outage must not be scored as a wrong answer
+            print(f"{task.id} not scored: {type(error).__name__}: {error}", flush=True)
+            return
+        with lock:
+            records.append(record)
+            with results_file.open("a") as file:
+                file.write(json.dumps(record) + "\n")
+        print(f"{task.id} {'correct' if record['correct'] else 'wrong'}", flush=True)
+
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(work, [task for task in tasks if task.id not in done]))
+    return records
+
+
+def check_settings(run_dir, settings):
+    """Refuse to add results to a run that used different settings."""
+    path = run_dir / "settings.json"
+    if path.exists() and json.loads(path.read_text()) != settings:
+        raise SystemExit(f"{run_dir} was made with other settings. Use a new --name.")
+    path.write_text(json.dumps(settings, indent=2) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--name", required=True, help="folder name under runs/")
+    parser.add_argument("--split", choices=["dev", "test"], default="dev")
+    parser.add_argument("--final", action="store_true", help="needed for the test split")
+    parser.add_argument("--limit", type=int, help="only the first N questions")
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--max-cost", type=float, default=5.0, help="stop starting work, in USD")
+    args = parser.parse_args()
+    if args.split == "test" and not args.final:
+        raise SystemExit("The test split is for the final run only. Add --final if this is it.")
+
+    warehouse = Warehouse()
+    agent = BaselineAgent(warehouse)
+    run_dir = Path("runs") / args.name
+    run_dir.mkdir(parents=True, exist_ok=True)
+    check_settings(
+        run_dir,
+        {
+            "agent": agent.name,
+            "model": agent.model,
+            "max_model_calls": MAX_MODEL_CALLS,
+            "split": args.split,
+            "max_bytes_billed": warehouse.max_bytes,
+        },
+    )
+
+    all_tasks = load_tasks()
+    task_ids = json.loads(SPLIT_FILE.read_text())[args.split][: args.limit]
+    records = run_all(
+        [all_tasks[task_id] for task_id in task_ids],
+        agent,
+        warehouse,
+        Scorer(),
+        run_dir / "results.jsonl",
+        args.workers,
+        args.max_cost,
+    )
+    if not records:
+        raise SystemExit("No question was scored.")
+    summary = summarize(records)
+    summary["questions_in_split"] = len(json.loads(SPLIT_FILE.read_text())[args.split])
+    (run_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()
