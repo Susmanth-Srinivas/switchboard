@@ -137,8 +137,7 @@ class SqlAgent:
     async def check_sql(self, state):
         """Never hand in SQL that has not run. Send any error back to the model."""
         sql = extract_sql(state["messages"][-1].text)
-        # With no turns left the model cannot fix anything, so there is no point in checking.
-        if turns_left(state) == 0 or sql in state["results"]:
+        if sql in state["results"]:
             return {"sql": sql}
 
         records = []
@@ -150,6 +149,8 @@ class SqlAgent:
             if ok:
                 return {"sql": sql, "tool_calls": records, "results": {sql: text}}
             problem = f"Your final query failed: {text}"
+        if turns_left(state) == 0:  # the model cannot fix it anymore, so hand it in as it is
+            return {"sql": sql, "tool_calls": records}
         feedback = f"{problem}\nFix it and reply again. Turns left: {turns_left(state)}"
         return {"messages": [HumanMessage(feedback)], "tool_calls": records}
 

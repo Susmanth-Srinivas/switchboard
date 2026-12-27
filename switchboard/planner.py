@@ -36,8 +36,7 @@ from switchboard.baseline import add_usage, build_prompt
 # One call to plan and one to answer, with room for one refused plan and one more try.
 MAX_PLANNER_CALLS = 4
 
-# Goes between the question and the plan. Without the reminder, a plan that ends with "return the
-# month and the sales" reads like an order to reply with those values instead of a query.
+# Goes between the question and the plan in the A2A message.
 PLAN_HEADER = """
 A planner suggests these steps. It has not seen the tables, so change them if the data says so.
 Your final reply is still the query in one ```sql block.
@@ -93,11 +92,16 @@ class PlannerAgent:
 
         def check_request(tool, args, tool_context):
             """ADK calls this before the tool. Returning text skips the call."""
+            if remote_runs and remote_runs[-1].sql:
+                return "You already have the final query. Answer the user now."
             if "SELECT" in args.get("request", ""):
                 return "Refused. The request has SQL in it. Send the steps in plain English."
 
         def answer_when_done(callback_context, llm_request):
-            """ADK calls this before the model. Once there is a query, turn the tool off."""
+            """ADK calls this before the model. Once there is a query, turn the tool off.
+
+            The model sometimes calls it anyway, which is why check_request looks too.
+            """
             if remote_runs and remote_runs[-1].sql:
                 llm_request.config.tool_config = types.ToolConfig(
                     function_calling_config=types.FunctionCallingConfig(mode="NONE")
@@ -183,8 +187,6 @@ def to_agent_run(events, plans, remote_runs):
     for remote in remote_runs:
         run.sql = remote.sql
         run.result = remote.result
-        if remote.sql is None:
-            run.replies_without_sql.append(f"{remote.finish_reason}: {remote.final_reply}")
         run.tool_calls += remote.tool_calls
         run.model_calls += remote.model_calls
         run.input_tokens += remote.input_tokens

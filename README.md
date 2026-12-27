@@ -101,7 +101,7 @@ Choices worth knowing:
   conversation, and the planner has to get control back to check or retry.
 - Code refuses a plan that contains SQL. In a three question trial on dev, the planner wrote
   SQL for two of them without seeing the tables, and the SQL agent tested that instead of exploring.
-- Once there is a query, code turns the tool off, so the planner has to answer. It gets four model
+- Once there is a query, code blocks a second call, so the planner has to answer. It gets four model
   calls at most.
 - If the SQL agent has an outage, the task is marked failed and the question is not scored.
 
@@ -124,7 +124,8 @@ refuses anything but SELECT and caps the bytes at 20 GiB.
 
 What differs from the baseline:
 
-- `check_sql` never hands in a final query that has not run, unless the turns are used up.
+- `check_sql` runs every final query. If it fails, the model has to fix it, as long as it has
+  turns left.
 - Toolbox has no free way to read sample rows, so `get_schema` shows none. The agent has to query
   for sample values.
 - Toolbox does not report bytes scanned. The harness measures them afterwards with a free dry run.

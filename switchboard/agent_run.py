@@ -19,7 +19,6 @@ class AgentRun:
     final_reply: str | None = None  # the last message, kept to explain a missing answer
     finish_reason: str | None = None
     plans: list[str] = field(default_factory=list)  # what the planner asked for, if there is one
-    replies_without_sql: list[str] = field(default_factory=list)  # why the planner had to ask again
     tool_calls: list[ToolCall] = field(default_factory=list)
     model_calls: int = 0
     input_tokens: int = 0

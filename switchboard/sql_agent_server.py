@@ -91,7 +91,7 @@ class SqlAgentExecutor(AgentExecutor):
 def describe(run):
     if run.sql is None:
         return "I could not write a query for this question."
-    rows = run.result or "The query was not tested, because the turns ran out."
+    rows = run.result or "The query failed, and there were no turns left to fix it."
     return f"Query:\n{run.sql}\n\nFirst rows:\n{rows}"
 
 
