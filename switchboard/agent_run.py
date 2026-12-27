@@ -42,7 +42,7 @@ def describe_run(run):
     """The answer as text, for a model to read."""
     if run.sql is None:
         return "I could not write a query for this question."
-    rows = run.result or "The query failed, and there were no turns left to fix it."
+    rows = run.result or f"The query failed: {run.tool_calls[-1].error}"
     return f"Query:\n{run.sql}\n\nFirst rows:\n{rows}"
 
 

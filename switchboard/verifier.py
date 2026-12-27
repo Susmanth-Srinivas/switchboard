@@ -13,11 +13,15 @@ import uvicorn
 from a2a.types import AgentCapabilities, AgentCard, AgentInterface, AgentSkill
 from google.adk.a2a.utils.agent_to_a2a import to_a2a
 from google.adk.agents import LlmAgent
+from google.genai import types
 from pydantic import BaseModel, Field
 
 from switchboard import config
 from switchboard.adk_model import build_gemini
 from switchboard.agent_run import describe_run
+
+# Flash-Lite hardly thinks unless you ask for it. Its default level is minimal.
+THINKING_LEVEL = "minimal"
 
 INSTRUCTION = """You review a BigQuery query that another agent wrote to answer a question. You get
 the question, its background notes, the query, and at most the first 20 rows it returned.
@@ -64,12 +68,15 @@ def drop_part_metadata(callback_context, llm_request):
             part.part_metadata = None
 
 
-def build_verifier(llm=None):
+def build_verifier(llm=None, thinking=THINKING_LEVEL):
     return LlmAgent(
         name="verifier",
         model=llm or build_gemini(),
         instruction=INSTRUCTION,
         output_schema=Verdict,  # Gemini has to reply with JSON in this shape
+        generate_content_config=types.GenerateContentConfig(
+            thinking_config=types.ThinkingConfig(thinking_level=thinking)
+        ),
         before_model_callback=drop_part_metadata,
     )
 

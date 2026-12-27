@@ -94,6 +94,7 @@ points, so small differences mean little.
 | `evals/scorer.py` | The official scoring rules. |
 | `evals/run.py` | Runs an agent on a split and saves every question. |
 | `evals/trajectory.py` | Checks the path to the answers and grades the verifier. |
+| `evals/replay_verifier.py` | Tests the verifier alone on queries that earlier runs scored. |
 
 Start with [docs/setup.md](docs/setup.md). Run the tests with `uv run pytest`.
 
