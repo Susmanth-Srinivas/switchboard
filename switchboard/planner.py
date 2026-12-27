@@ -33,23 +33,30 @@ from switchboard import config
 from switchboard.agent_run import AgentRun, agent_run_from_dict
 from switchboard.baseline import add_usage, build_prompt
 
-# One call to plan, one more if the SQL agent returned no query, and one to answer.
-MAX_PLANNER_CALLS = 3
+# One call to plan and one to answer, with room for one refused plan and one more try.
+MAX_PLANNER_CALLS = 4
 
 INSTRUCTION = """You plan how to answer a question about data. Other agents do the work.
 
 How to work:
 1. Read the question and the background notes. Work out what is being asked: what to count or
    measure, which filters apply, how to group, and which columns the answer needs.
-2. Call the agent that can do this, and give it your plan in a few short steps. It already gets
-   the full question, the datasets and the notes, so do not repeat them.
+2. Call the agent that can do this. Your request is the plan, as two to five short steps in plain
+   English. The agent already gets the full question, the datasets and the notes.
 3. Reply to the user with the answer in one or two plain sentences, using the rows you got back.
 
 Rules:
-- You cannot see the tables. Do not make up table or column names, and do not write SQL.
+- Never write SQL. You cannot see the tables, so your SQL would be a guess, and the agent would
+  copy it instead of looking at the data. A request with SQL in it is refused.
+- Do not make up table names, column names or stored values.
 - Do not guess about anything the question leaves open. Say that it is open.
 - Ask for one query that answers the whole question.
 - Call the agent once. Call it a second time only if it returned no query.
+
+A good request looks like this:
+1. Keep only orders that were delivered in 2019.
+2. For each store, count the different customers, not the orders.
+3. Return the store name and the count for the top five stores.
 """
 
 
@@ -74,11 +81,22 @@ class PlannerAgent:
         return asyncio.run(self.run(build_prompt(question, datasets, notes)))
 
     async def run(self, prompt):
-        remote_runs = []  # what the SQL agent sent back, filled in by save_result
+        plans = []  # what went to the SQL agent, filled in by add_question
+        remote_runs = []  # what it sent back, filled in by save_result
+
+        def check_request(tool, args, tool_context):
+            """ADK calls this before the tool. Returning text skips the call."""
+            if remote_runs and remote_runs[-1].sql:
+                return "You already have a query and its rows. Answer the user now."
+            if "SELECT" in args.get("request", ""):
+                return (
+                    "Refused. The request has SQL in it. Send the steps in plain English."
+                )
 
         async def add_question(context, message, parameters):
             """Send the user's exact words too, so the plan cannot lose or change a detail."""
             plan = message.parts[0].text
+            plans.append(plan)
             del message.parts[:]
             message.parts.extend([new_text_part(prompt), new_text_part(f"\nPlan:\n{plan}")])
             return message, parameters
@@ -101,10 +119,14 @@ class PlannerAgent:
         # AgentTool makes the remote agent a tool, so control comes back to the planner.
         # With sub_agents, the remote agent would take over the conversation instead.
         planner = LlmAgent(
-            name="planner", model=self.llm, instruction=INSTRUCTION, tools=[AgentTool(sql_agent)]
+            name="planner",
+            model=self.llm,
+            instruction=INSTRUCTION,
+            tools=[AgentTool(sql_agent)],
+            before_tool_callback=check_request,
         )
         events = await run_agent(planner, prompt)
-        return to_agent_run(events, remote_runs)
+        return to_agent_run(events, plans, remote_runs)
 
 
 async def read_card(url):
@@ -139,15 +161,14 @@ async def run_agent(agent, prompt):
     return events
 
 
-def to_agent_run(events, remote_runs):
+def to_agent_run(events, plans, remote_runs):
     """Add the planner's own work to what the SQL agent reported."""
-    calls = [call for event in events for call in event.get_function_calls()]
-    if len(calls) > len(remote_runs):
+    if len(plans) > len(remote_runs):
         # ADK gives a failed A2A call to the model as text. Raise, so it is not scored as wrong.
         raise ConnectionError("The SQL agent did not finish. Its own terminal says why.")
 
     # With two calls, the last query is the answer, and both count toward the cost.
-    run = AgentRun(plans=[call.args.get("request", "") for call in calls])
+    run = AgentRun(plans=plans)
     for remote in remote_runs:
         run.sql = remote.sql
         run.result = remote.result

@@ -9,6 +9,7 @@ import uvicorn
 from google.adk.models import BaseLlm, LlmResponse
 from google.genai import types
 
+from switchboard.baseline import MAX_MODEL_CALLS
 from switchboard.planner import MAX_PLANNER_CALLS, PlannerAgent
 from switchboard.sql_agent_server import build_app
 from tests.test_sql_agent import FINAL, RUN_FINAL, make_agent
@@ -103,19 +104,34 @@ def test_planner_delegates_and_answers(serve):
     assert '{"n":1}' in response.response["result"]
 
 
-def test_second_call_replaces_the_answer_and_adds_the_cost(serve):
-    serve(["```sql\nSELECT 5\n```", FINAL])
+def test_second_try_after_no_query_adds_the_cost(serve):
+    serve(["I am not sure."] * MAX_MODEL_CALLS + [FINAL])
     run, _ = ask([(PLAN,), (PLAN,), "There is 1."])
     assert run.sql == "SELECT 1 AS n"
-    assert run.model_calls == 5
-    assert len(run.tool_calls) == 2
+    assert run.plans == [PLAN, PLAN]
+    assert run.model_calls == MAX_MODEL_CALLS + 1 + 3
 
 
-def test_planner_cannot_delegate_forever(serve):
-    serve([FINAL] * 10)
+def test_no_second_call_once_there_is_a_query(serve):
+    serve([FINAL])
+    run, llm = ask([(PLAN,), (PLAN,), "There is 1."])
+    assert run.plans == [PLAN]
+    assert run.final_reply == "There is 1."
+    assert "already have a query" in str(llm.requests[2].contents[-1])
+
+
+def test_plan_with_sql_is_refused(serve):
+    serve([FINAL])
+    run, llm = ask([("SELECT 1",), (PLAN,), "There is 1."])
+    assert run.plans == [PLAN]
+    assert "Refused" in str(llm.requests[1].contents[-1])
+
+
+def test_planner_cannot_go_on_forever(serve):
+    serve([FINAL])
     run, llm = ask([(PLAN,)] * 10)
     assert run.sql == "SELECT 1 AS n"
-    assert len(run.plans) == len(llm.requests) == MAX_PLANNER_CALLS
+    assert len(llm.requests) == MAX_PLANNER_CALLS
 
 
 def test_planner_model_outage_is_not_scored(serve):

@@ -99,7 +99,10 @@ Choices worth knowing:
 
 - The remote agent is a tool of the planner, not a sub agent. A sub agent would take over the
   conversation, and the planner has to get control back to check or retry.
-- The planner gets three model calls at most, so it cannot keep delegating.
+- Code refuses a plan that contains SQL. In a three question trial on dev, the planner wrote
+  SQL for two of them without seeing the tables, and the SQL agent tested that instead of exploring.
+- Code allows a second call only when the first one gave no query, and the planner gets four model
+  calls at most.
 - If the SQL agent has an outage, the task is marked failed and the question is not scored.
 
 ## The SQL agent
