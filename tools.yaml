@@ -1,0 +1,41 @@
+# MCP Toolbox config. Toolbox is a separate server that owns the BigQuery connection.
+# The agent only sees the three tools below.
+kind: source
+name: bigquery-readonly
+type: bigquery
+project: ${GOOGLE_CLOUD_PROJECT}
+location: US
+# Toolbox dry runs every query first and refuses anything that is not a SELECT.
+writeMode: blocked
+# 20 GiB, the same cap as MAX_BYTES_BILLED in switchboard/config.py.
+maximumBytesBilled: 21474836480
+maxQueryResultRows: 20
+---
+kind: tool
+name: list_tables
+type: bigquery-list-table-ids
+source: bigquery-readonly
+description: >-
+  List the tables in a dataset. Always pass the project too.
+  For bigquery-public-data.samples the project is bigquery-public-data and the dataset is samples.
+---
+kind: tool
+name: get_schema
+type: bigquery-get-table-info
+source: bigquery-readonly
+description: >-
+  Get the columns and size of one table. Always pass the project too.
+  For a sharded table, pass one real shard such as events_20210101.
+---
+kind: tool
+name: run_sql
+type: bigquery-execute-sql
+source: bigquery-readonly
+description: Run a SELECT query and see the first 20 rows.
+---
+kind: toolset
+name: sql_agent
+tools:
+  - list_tables
+  - get_schema
+  - run_sql

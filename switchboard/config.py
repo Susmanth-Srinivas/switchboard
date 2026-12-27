@@ -11,10 +11,13 @@ BIGQUERY_LOCATION = "US"
 GIB = 1024**3
 TIB = 1024**4
 
-# One query may never bill more than this.
+# One query may never bill more than this. tools.yaml has the same number.
 MAX_BYTES_BILLED = 20 * GIB
 QUERY_TIMEOUT_SECONDS = 120
 MAX_RESULT_ROWS = 10_000
+
+# Where the MCP Toolbox server listens. sql_agent is the toolset in tools.yaml.
+TOOLBOX_URL = os.environ.get("TOOLBOX_URL", "http://127.0.0.1:5050/mcp/sql_agent")
 
 # USD list prices. Gemini prices are per million tokens on the global endpoint.
 # The 3.8 Flash price is the standard one that starts on 2027-01-01, not the 2026
