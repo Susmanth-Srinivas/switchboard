@@ -144,9 +144,16 @@ def test_last_turn_turns_tools_off():
     agent = make_agent([RUN_FINAL] * (MAX_MODEL_CALLS - 1) + ["```sql\nSELECT 2\n```"])
     run = ask(agent)
     assert run.sql == "SELECT 2"
+    assert run.result == '{"n":1}'  # run once more, so the caller gets its rows
     assert run.model_calls == MAX_MODEL_CALLS
     assert agent.llm.model.tool_choices == ["auto"] * (MAX_MODEL_CALLS - 1) + ["none"]
     assert agent.llm.model.requests[-1][-1].text == LAST_TURN_MESSAGE
+
+
+def test_failing_query_on_the_last_turn_is_handed_in():
+    run = ask(make_agent([RUN_FINAL] * (MAX_MODEL_CALLS - 1) + ["```sql\nSELECT bad\n```"]))
+    assert run.sql == "SELECT bad"
+    assert run.result is None
 
 
 def test_agent_gives_up_at_the_turn_limit():

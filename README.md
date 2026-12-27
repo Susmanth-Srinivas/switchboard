@@ -3,12 +3,36 @@
 A multi agent system that answers plain English questions over BigQuery, scored on
 [Spider 2.0 Lite](https://github.com/xlang-ai/Spider2).
 
-Status: milestone 2. The single agent baseline and the LangGraph SQL agent have both run on the
-dev split. This file only shows numbers from real runs.
+Status: milestone 3. An ADK planner calls the LangGraph SQL agent over A2A, on one machine. This
+file only shows numbers from real runs.
 
 ## Dev results
 
 All on the same 28 dev questions, run on 2026-12-27.
+
+### Planner and SQL agent over A2A
+
+All agents use `gemini-3.5-flash-lite`. The cost and the tool calls cover both agents.
+
+| Metric | SQL agent alone | Planner, first run | Planner, second run | Planner, current |
+| --- | --- | --- | --- | --- |
+| Execution accuracy | 19 of 28, 67.9 percent | 19 of 28, 67.9 percent | 20 of 28, 71.4 percent | 19 of 28, 67.9 percent |
+| Final queries that failed to run | 0 | 0 | 0 | 0 |
+| Questions delegated more than once | n/a | 6 | 7 | 0 |
+| Tool call accuracy | 95.3 percent | 97.1 percent | 94.9 percent | 95.9 percent |
+| SQL errors per question | 0.32 | 0.11 | 0.29 | 0.18 |
+| Cost per question | $0.023 | $0.032 | $0.037 | $0.026 |
+| Latency p50 | 20 s | 24 s | 23 s | 23 s |
+| Latency p95 | 48 s | 76 s | 91 s | 37 s |
+| GiB scanned per question | 2.26 | 2.91 | 3.61 | 2.61 |
+
+The planner does not raise accuracy. It adds about 3 seconds at the median and $0.003 per question.
+What it brings is the structure that the verifier needs: an agent that can delegate and get control
+back.
+
+In the first two runs the planner asked again when the SQL agent ran out of turns and handed in a
+query it had not tested. Now the SQL agent always runs its final query, and code blocks a second
+call once there is a query. The p95 rests on one or two slow questions, so it moves a lot.
 
 ### LangGraph SQL agent against the baseline
 
@@ -48,14 +72,16 @@ The baseline with two models. Both runs used the same prompt, tools and turn lim
 Every agent from here on uses Flash-Lite. The larger model leaves almost no room to measure
 what a planner and a verifier add. Its score stays here as a reference point.
 
-These are dev numbers. The turn limit and the last turn rule were changed after seeing three of
-these questions. The test split has not been run. With 28 questions, one question is worth 3.6
+These are dev numbers. The turn limit, the last turn rule and the planner's rules were changed after
+seeing results on these questions. The test split has not been run. With 28 questions, one question is worth 3.6
 points, so small differences mean little.
 
 ## How it fits together
 
 | File | What it does |
 | --- | --- |
+| `switchboard/planner.py` | The ADK planner. Calls the SQL agent over A2A. |
+| `switchboard/sql_agent_server.py` | The SQL agent's A2A server and agent card. |
 | `switchboard/sql_agent.py` | The SQL agent as a LangGraph graph with three nodes. |
 | `tools.yaml` | MCP Toolbox config. The agent's three tools and their safety limits. |
 | `switchboard/warehouse.py` | BigQuery for the baseline and the scorer. Same limits. |
@@ -68,6 +94,39 @@ points, so small differences mean little.
 | `evals/run.py` | Runs an agent on a split and saves every question. |
 
 Start with [docs/setup.md](docs/setup.md). Run the tests with `uv run pytest`.
+
+## The planner and A2A
+
+```mermaid
+flowchart LR
+    user((question)) --> planner[Planner, ADK]
+    planner -- question and plan, A2A --> sql[SQL agent, LangGraph]
+    sql -- query and rows, A2A --> planner
+    sql -. MCP .-> toolbox[MCP Toolbox] --> bigquery[(BigQuery)]
+    planner --> done((answer))
+```
+
+The two agents are separate programs in different frameworks. All they share is the A2A protocol
+over HTTP.
+
+1. On startup the planner downloads the SQL agent's card from `/.well-known/agent-card.json`. The
+   description and skills on the card become the tool description its model reads.
+2. For each question the model writes a short plan and calls the SQL agent.
+3. The A2A message holds the user's exact question, then the plan. Code adds the question, not the
+   model, so no detail gets lost in a rewrite.
+4. The SQL agent answers with a finished task. Its artifact has text for the planner's model, and
+   data with the SQL, tool calls and tokens for the harness.
+5. The planner answers in plain English. The harness scores the SQL agent's query as it was sent.
+
+Choices worth knowing:
+
+- The remote agent is a tool of the planner, not a sub agent. A sub agent would take over the
+  conversation, and the planner has to get control back to check or retry.
+- Code refuses a plan that contains SQL. In a three question trial on dev, the planner wrote
+  SQL for two of them without seeing the tables, and the SQL agent tested that instead of exploring.
+- Once there is a query, code blocks a second call, so the planner has to answer. It gets four model
+  calls at most.
+- If the SQL agent has an outage, the task is marked failed and the question is not scored.
 
 ## The SQL agent
 
@@ -88,7 +147,8 @@ refuses anything but SELECT and caps the bytes at 20 GiB.
 
 What differs from the baseline:
 
-- `check_sql` never hands in a final query that has not run, unless the turns are used up.
+- `check_sql` runs every final query. If it fails, the model has to fix it, as long as it has
+  turns left.
 - Toolbox has no free way to read sample rows, so `get_schema` shows none. The agent has to query
   for sample values.
 - Toolbox does not report bytes scanned. The harness measures them afterwards with a free dry run.

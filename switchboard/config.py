@@ -19,6 +19,9 @@ MAX_RESULT_ROWS = 10_000
 # Where the MCP Toolbox server listens. sql_agent is the toolset in tools.yaml.
 TOOLBOX_URL = os.environ.get("TOOLBOX_URL", "http://127.0.0.1:5050/mcp/sql_agent")
 
+# Where the SQL agent's A2A server listens. The planner reads its agent card from here.
+SQL_AGENT_URL = os.environ.get("SQL_AGENT_URL", "http://127.0.0.1:8001")
+
 # USD list prices. Gemini prices are per million tokens on the global endpoint.
 # The 3.8 Flash price is the standard one that starts on 2027-01-01, not the 2026
 # intro price, so that runs from before and after that date can be compared.
