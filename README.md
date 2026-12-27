@@ -3,8 +3,8 @@
 A multi agent system that answers plain English questions over BigQuery, scored on
 [Spider 2.0 Lite](https://github.com/xlang-ai/Spider2).
 
-Status: milestone 3. An ADK planner calls the LangGraph SQL agent over A2A, on one machine. This
-file only shows numbers from real runs.
+Status: milestone 4. An ADK planner calls the LangGraph SQL agent and an ADK verifier over A2A, on
+one machine. This file only shows numbers from real runs. The verifier has not been scored yet.
 
 ## Dev results
 
@@ -81,6 +81,7 @@ points, so small differences mean little.
 | File | What it does |
 | --- | --- |
 | `switchboard/planner.py` | The ADK planner. Calls the SQL agent over A2A. |
+| `switchboard/verifier.py` | The ADK verifier, its verdict format and its A2A server. |
 | `switchboard/sql_agent_server.py` | The SQL agent's A2A server and agent card. |
 | `switchboard/sql_agent.py` | The SQL agent as a LangGraph graph with three nodes. |
 | `tools.yaml` | MCP Toolbox config. The agent's three tools and their safety limits. |
@@ -92,6 +93,7 @@ points, so small differences mean little.
 | `evals/make_split.py` | Picks dev and test, with no shared datasets. |
 | `evals/scorer.py` | The official scoring rules. |
 | `evals/run.py` | Runs an agent on a split and saves every question. |
+| `evals/trajectory.py` | Checks the path to the answers and grades the verifier. |
 
 Start with [docs/setup.md](docs/setup.md). Run the tests with `uv run pytest`.
 
@@ -127,6 +129,45 @@ Choices worth knowing:
 - Once there is a query, code blocks a second call, so the planner has to answer. It gets four model
   calls at most.
 - If the SQL agent has an outage, the task is marked failed and the question is not scored.
+
+## The verifier and the retry loop
+
+```mermaid
+flowchart LR
+    sql[SQL agent] -- query and rows --> verifier[Verifier, ADK]
+    verifier -- passed --> planner[Planner answers]
+    verifier -- mistake found, up to 2 times --> sql
+```
+
+The verifier is an ADK agent behind its own A2A server. For each query it makes one model call and
+returns a verdict in a fixed JSON shape: its reasoning, passed or not, and what to fix.
+
+Choices worth knowing:
+
+- The model judges, code runs the loop. `check_answer` in `planner.py` counts the retries, so a
+  model cannot skip the check or go past two.
+- The verifier sees the question, the notes, the query and the rows, but not the tables. It has no
+  tools, which keeps it cheap. It also means that it cannot check a guess against the data.
+- So the SQL agent may disagree. It gets the feedback, checks it against the data, and can return
+  the same query. That ends the loop.
+- A2A tasks do not share memory. A retry sends the question, the rejected query, its rows and the
+  feedback again.
+- A retry that ends in a failing query never replaces one that ran.
+- `--agent planner` still runs without the verifier, so both can be compared on the same code.
+
+## Trajectory evals
+
+Execution accuracy only looks at the end. `evals/trajectory.py` reads a finished run and looks at
+the path. It calls no model.
+
+| Check | Meaning |
+| --- | --- |
+| Looked before querying | A schema was read before the first query. |
+| Answer was tested | The final query is exactly one that the agent ran without an error. |
+| Right or wrong query, passed or sent back | Every verdict against the real score of that query. |
+| Retry fixed it, retry broke it | Whether the final query scored better or worse than the first. |
+
+The verifier table needs the gold answers, so only the harness makes it. No agent sees it.
 
 ## The SQL agent
 
