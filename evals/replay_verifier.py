@@ -48,10 +48,18 @@ def collect_tables(results_files):
         for line in path.read_text().splitlines():
             record = json.loads(line)
             schema_calls = [c for c in record["trajectory"] if c["name"] == "get_schema"]
-            calls = [call["args"] for call in schema_calls if call["ok"]]
+            calls = [toolbox_args(call["args"]) for call in schema_calls if call["ok"]]
             for attempt in record.get("attempts") or [record]:
                 looked_at.setdefault((record["id"], attempt["sql"]), []).extend(calls)
     return looked_at
+
+
+def toolbox_args(args):
+    """The baseline names a table as project.dataset.table. Toolbox wants three arguments."""
+    if "project" in args:
+        return args
+    project, dataset, table = args["table"].split(".")
+    return {"project": project, "dataset": dataset, "table": table}
 
 
 async def in_parallel(function, items):

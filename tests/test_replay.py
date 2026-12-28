@@ -50,8 +50,10 @@ def test_rows_are_fetched_for_each_query_in_order():
 def test_each_case_gets_the_columns_of_the_tables_its_run_read(tmp_path):
     schema_call = {"name": "get_schema", "args": ORDERS, "ok": True}
     failed_call = {"name": "get_schema", "args": {"table": "missing"}, "ok": False}
+    baseline_call = {"name": "get_schema", "args": {"table": "p.d.orders"}, "ok": True}
     records = [
         {"id": "bq1", "sql": "SELECT 1", "trajectory": [schema_call, failed_call]},
+        {"id": "bq3", "sql": "SELECT 3", "trajectory": [baseline_call]},
         {
             "id": "bq2",
             "sql": "SELECT 2",
@@ -60,9 +62,10 @@ def test_each_case_gets_the_columns_of_the_tables_its_run_read(tmp_path):
     ]
     path = tmp_path / "results.jsonl"
     path.write_text("\n".join(json.dumps(record) for record in records))
-    cases = [{"id": "bq1", "sql": "SELECT 1"}, {"id": "bq2", "sql": "SELECT 2"}]
+    cases = [{"id": f"bq{n}", "sql": f"SELECT {n}"} for n in [1, 2, 3]]
     cases = asyncio.run(add_tables(make_agent([]), cases, collect_tables([path])))
-    assert [case["tables"] for case in cases] == [{"p.d.orders": ORDERS_COLUMNS}, {}]
+    orders = {"p.d.orders": ORDERS_COLUMNS}
+    assert [case["tables"] for case in cases] == [orders, {}, orders]
 
 
 def test_verdicts_are_counted():
