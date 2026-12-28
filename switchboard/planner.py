@@ -34,7 +34,7 @@ from google.genai import types
 from switchboard import config
 from switchboard.adk_model import build_gemini
 from switchboard.agent_run import AgentRun, Attempt, agent_run_from_dict, describe_run
-from switchboard.baseline import add_usage, build_prompt
+from switchboard.baseline import add_usage, build_prompt, usage_cost
 from switchboard.verifier import Verdict, build_request
 
 # One call to plan and one to answer, with room for one refused plan and one more try.
@@ -263,7 +263,7 @@ def to_agent_run(events, plans, remote_runs, attempts, verifier_usage):
         run.output_tokens += remote.output_tokens
     for usage in verifier_usage:
         run.model_calls += 1
-        add_usage(run, usage)
+        run.verifier_usd += usage_cost(config.VERIFIER_MODEL, usage)
     for event in events:
         if event.usage_metadata:
             run.model_calls += 1

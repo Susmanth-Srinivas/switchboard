@@ -174,6 +174,13 @@ def extract_sql(text):
     return blocks[-1].strip() if blocks else None
 
 
+def usage_cost(model, usage):
+    """Cost in USD of one model call."""
+    spent = AgentRun()
+    add_usage(spent, usage)
+    return config.model_cost(model, spent.input_tokens, spent.cached_tokens, spent.output_tokens)
+
+
 def add_usage(run, usage):
     run.input_tokens += usage.prompt_token_count or 0
     run.cached_tokens += usage.cached_content_token_count or 0

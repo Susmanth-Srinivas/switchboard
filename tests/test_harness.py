@@ -36,6 +36,7 @@ class StubAgent:
             model_calls=2,
             input_tokens=1_000_000,
             verifier_retries=1,
+            verifier_usd=0.25,
         )
 
 
@@ -62,7 +63,7 @@ def test_run_is_scored_and_summarized(tmp_path):
     assert summary["verifier_retries_per_question"] == 1
     # Each attempt is scored too, but that does not add to the bytes or the cost.
     assert [record["attempts"][0]["correct"] for record in records] == [True, False]
-    assert summary["cost_per_question_usd"] == pytest.approx(1.5)
+    assert summary["cost_per_question_usd"] == pytest.approx(1.75)
 
 
 def test_outage_is_not_scored_and_is_retried_next_time(tmp_path):

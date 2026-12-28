@@ -20,9 +20,6 @@ from switchboard import config
 from switchboard.adk_model import build_gemini
 from switchboard.agent_run import describe_run
 
-# Flash-Lite hardly thinks unless you ask for it. Its default level is minimal.
-THINKING_LEVEL = "minimal"
-
 INSTRUCTION = """You review a BigQuery query that another agent wrote to answer a question. You get
 the question, its background notes, the query, and at most the first 20 rows it returned.
 
@@ -68,10 +65,10 @@ def drop_part_metadata(callback_context, llm_request):
             part.part_metadata = None
 
 
-def build_verifier(llm=None, thinking=THINKING_LEVEL):
+def build_verifier(llm=None, thinking=config.VERIFIER_THINKING):
     return LlmAgent(
         name="verifier",
-        model=llm or build_gemini(),
+        model=llm or build_gemini(config.VERIFIER_MODEL),
         instruction=INSTRUCTION,
         output_schema=Verdict,  # Gemini has to reply with JSON in this shape
         generate_content_config=types.GenerateContentConfig(

@@ -19,10 +19,10 @@ from evals.benchmark import SPLIT_FILE, load_tasks
 from switchboard import config
 from switchboard.adk_model import build_gemini
 from switchboard.agent_run import AgentRun, ToolCall
-from switchboard.baseline import add_usage, build_prompt
+from switchboard.baseline import build_prompt, usage_cost
 from switchboard.planner import run_agent
 from switchboard.sql_agent import SqlAgent
-from switchboard.verifier import THINKING_LEVEL, Verdict, build_request, build_verifier
+from switchboard.verifier import Verdict, build_request, build_verifier
 
 REPLAY_DIR = Path("runs/replay")
 PARALLEL = 8
@@ -77,15 +77,11 @@ async def judge_all(cases, thinking, model):
         except Exception as error:  # an outage is not a verdict
             print(f"{case['id']} not judged: {type(error).__name__}: {error}", flush=True)
             return None
-        spent = AgentRun()
-        add_usage(spent, events[-1].usage_metadata)
         return {
             **case,
             **verdict.model_dump(),
             "seconds": time.perf_counter() - start,
-            "cost_usd": config.model_cost(
-                model, spent.input_tokens, spent.cached_tokens, spent.output_tokens
-            ),
+            "cost_usd": usage_cost(model, events[-1].usage_metadata),
         }
 
     return [verdict for verdict in await in_parallel(judge, cases) if verdict]
@@ -107,8 +103,8 @@ def summarize_verdicts(verdicts):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True, help="file name under runs/replay/")
-    parser.add_argument("--thinking", default=THINKING_LEVEL, help="minimal, low, medium or high")
-    parser.add_argument("--model", default=config.MODEL, help="to try a stronger reviewer")
+    parser.add_argument("--thinking", default=config.VERIFIER_THINKING, help="low, medium or high")
+    parser.add_argument("--model", default=config.VERIFIER_MODEL)
     args = parser.parse_args()
 
     REPLAY_DIR.mkdir(parents=True, exist_ok=True)

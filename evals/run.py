@@ -53,7 +53,7 @@ def evaluate(task, agent, warehouse, scorer):
         correct = scorer.is_correct(task.id, result.rows)
 
     bytes_scanned = final_bytes + sum(call.bytes_scanned for call in run.tool_calls)
-    model_usd = config.model_cost(
+    model_usd = run.verifier_usd + config.model_cost(
         agent.model, run.input_tokens, run.cached_tokens, run.output_tokens
     )
     return {
@@ -73,6 +73,7 @@ def evaluate(task, agent, warehouse, scorer):
         "cached_tokens": run.cached_tokens,
         "output_tokens": run.output_tokens,
         "verifier_retries": run.verifier_retries,
+        "verifier_usd": run.verifier_usd,
         "attempts": [
             {**asdict(attempt), "correct": is_correct(attempt.sql, task, warehouse, scorer)}
             for attempt in run.attempts
@@ -170,16 +171,17 @@ def main():
         agent = BaselineAgent(warehouse)
     run_dir = Path("runs") / args.name
     run_dir.mkdir(parents=True, exist_ok=True)
-    check_settings(
-        run_dir,
-        {
-            "agent": agent.name,
-            "model": agent.model,
-            "max_model_calls": MAX_MODEL_CALLS,
-            "split": args.split,
-            "max_bytes_billed": warehouse.max_bytes,
-        },
-    )
+    settings = {
+        "agent": agent.name,
+        "model": agent.model,
+        "max_model_calls": MAX_MODEL_CALLS,
+        "split": args.split,
+        "max_bytes_billed": warehouse.max_bytes,
+    }
+    if args.agent == "verifier":
+        settings["verifier_model"] = config.VERIFIER_MODEL
+        settings["verifier_thinking"] = config.VERIFIER_THINKING
+    check_settings(run_dir, settings)
 
     all_tasks = load_tasks()
     task_ids = json.loads(SPLIT_FILE.read_text())[args.split][: args.limit]

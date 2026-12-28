@@ -3,6 +3,11 @@
 import os
 
 MODEL = os.environ.get("SWITCHBOARD_MODEL", "gemini-3.5-flash-lite")
+# The verifier is the one agent on a stronger model. On 225 saved dev queries, Flash-Lite caught
+# 8 of the 62 wrong ones, and this model caught 26. evals/replay_verifier.py repeats that test.
+VERIFIER_MODEL = os.environ.get("SWITCHBOARD_VERIFIER_MODEL", "gemini-3.8-flash")
+# How hard the verifier thinks: low, medium or high. Flash-Lite also has minimal.
+VERIFIER_THINKING = "low"
 MODEL_LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "global")
 
 # The public datasets live in the US multi region, so queries must run there.

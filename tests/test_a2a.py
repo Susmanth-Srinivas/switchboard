@@ -10,7 +10,7 @@ import uvicorn
 from google.adk.models import BaseLlm, LlmResponse
 from google.genai import types
 
-from switchboard import sql_agent_server, verifier
+from switchboard import config, sql_agent_server, verifier
 from switchboard.baseline import MAX_MODEL_CALLS
 from switchboard.planner import MAX_PLANNER_CALLS, MAX_RETRIES, PlannerAgent
 from tests.test_sql_agent import FINAL, RUN_FINAL, make_agent
@@ -205,7 +205,9 @@ def test_verifier_passes_a_good_query(serve, serve_verifier):
     assert [attempt.passed for attempt in run.attempts] == [True]
     # One call by the SQL agent, one by the verifier and two by the planner.
     assert run.model_calls == 4
-    assert (run.input_tokens, run.output_tokens) == (100 + 50 + 100, 15 + 5 + 10)
+    assert (run.input_tokens, run.output_tokens) == (100 + 100, 15 + 10)
+    # The verifier's 50 and 5 tokens are priced apart, because it uses another model.
+    assert run.verifier_usd == config.model_cost(config.VERIFIER_MODEL, 50, 0, 5)
 
     # The verifier sees the question, the query and the rows.
     [request] = verifier_llm.requests
