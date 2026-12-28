@@ -151,7 +151,8 @@ class PlannerAgent:
             verifier = RemoteA2aAgent(
                 name="verifier", agent_card=self.verifier_card, a2a_client_factory=a2a_clients
             )
-            events = await run_agent(verifier, build_request(prompt, run))
+            request = build_request(prompt, run, tables_seen(remote_runs))
+            events = await run_agent(verifier, request)
             verdict, usage = read_verdict(events)
             verifier_usage.append(usage)
             attempts.append(Attempt(sql=run.sql, **verdict.model_dump()))
@@ -250,6 +251,14 @@ def best_run(remote_runs):
         if run.result:
             return run
     return remote_runs[-1] if remote_runs else AgentRun()
+
+
+def tables_seen(remote_runs):
+    """Every table the SQL agent read for this question. A retry often reads none again."""
+    tables = {}
+    for run in remote_runs:
+        tables.update(run.tables)
+    return tables
 
 
 def to_agent_run(events, plans, remote_runs, attempts, verifier_usage):

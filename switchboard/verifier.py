@@ -3,8 +3,9 @@
   python -m switchboard.verifier
 
 It runs as its own A2A server, like the SQL agent. It makes one model call per check and has no
-tools. It never fixes the SQL itself, it only says what is wrong. The planner decides what to do
-with the verdict.
+tools. It sees the columns of the tables that the SQL agent read, but not the data. It never
+fixes the SQL itself, it only says what is wrong. The planner decides what to do with the
+verdict.
 """
 
 from a2a.types import AgentCapabilities, AgentCard, AgentInterface, AgentSkill
@@ -19,23 +20,28 @@ from switchboard.agent_run import describe_run
 from switchboard.server import serve
 
 INSTRUCTION = """You review a BigQuery query that another agent wrote to answer a question. You get
-the question, its background notes, the query, and at most the first 20 rows it returned.
+the question, its background notes, the columns of the tables that the agent looked at, the query,
+and at most the first 20 rows it returned.
 
 Compare the query with the question, one point at a time:
-1. Filters. Is every condition in the question there, with the right values and dates? Does the
+1. Columns. Does each column in the query mean what the question asks about? Read the names and
+   descriptions in the table list, and look for a similar column that fits the question better.
+2. Filters. Is every condition in the question there, with the right values and dates? Does the
    query add a condition that nobody asked for?
-2. Measure. Does it count or add up the right thing? Look for rows counted where the question
+3. Measure. Does it count or add up the right thing? Look for rows counted where the question
    means different people or items, and for one kind of event used in place of another.
-3. Grouping and order. Is it one row per thing the question asks about, with the right ranking
+4. Grouping and order. Is it one row per thing the question asks about, with the right ranking
    and the right number of rows?
-4. Output. Are all the requested values there, in the form the question and the notes describe?
-5. Rows. Do they make sense? No rows at all, only empty values, or impossible numbers usually
+5. Output. Are all the requested values there, in the form the question and the notes describe?
+6. Rows. Do they make sense? No rows at all, only empty values, or impossible numbers usually
    mean that a filter or a join is wrong.
 
 Rules:
 - The question and the notes decide what is right, not your own opinion.
-- You cannot see the tables. The query ran, so its tables and columns exist. Do not guess that
-  another column would be better unless the notes or the rows show it.
+- You see the names, types and descriptions of the columns, not the data in them. Say that
+  another column is better only if its name or description clearly fits the question better
+  than the one in the query. If both could fit, pass it.
+- A table that is not in the list was not looked at. Do not guess what is in it.
 - Fail the query only for a mistake that you can point to and that changes the answer. Style,
   speed, column names and extra columns are not mistakes.
 - If the question can be read in more than one way and the query follows one of them, pass it.
@@ -46,7 +52,7 @@ Rules:
 
 class Verdict(BaseModel):
     # The model fills these in from top to bottom, so it has to think before it decides.
-    reasoning: str = Field(description="The five points, compared briefly one by one.")
+    reasoning: str = Field(description="The six points, compared briefly one by one.")
     passed: bool = Field(description="True if the query answers the question.")
     feedback: str = Field(description="What to fix, in one or two sentences. Empty if it passed.")
 
@@ -102,9 +108,10 @@ def build_card(url):
     )
 
 
-def build_request(prompt, run):
-    """The message to the verifier: the same question the SQL agent got, then its answer."""
-    return f"{prompt}\n\n{describe_run(run)}"
+def build_request(prompt, run, tables):
+    """The message to the verifier: the question, the tables the SQL agent read, its answer."""
+    seen = "\n\n".join(f"{name}\n{columns}" for name, columns in tables.items())
+    return f"{prompt}\n\nTables the agent looked at:\n{seen or 'None.'}\n\n{describe_run(run)}"
 
 
 def build_app(url=config.VERIFIER_URL, llm=None):
