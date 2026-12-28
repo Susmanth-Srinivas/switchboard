@@ -1,0 +1,6 @@
+# Only what the image needs. This also keeps .env and Terraform state out of it.
+*
+!pyproject.toml
+!uv.lock
+!tools.yaml
+!switchboard/*.py

@@ -3,8 +3,9 @@
 A multi agent system that answers plain English questions over BigQuery, scored on
 [Spider 2.0 Lite](https://github.com/xlang-ai/Spider2).
 
-Status: milestone 4. An ADK planner calls the LangGraph SQL agent and an ADK verifier over A2A, on
-one machine. This file only shows numbers from real runs.
+Status: milestone 5. An ADK planner calls the LangGraph SQL agent and an ADK verifier over A2A. They
+run on one machine or as three Cloud Run services. This file only shows numbers from real runs, and
+all of them so far come from one machine.
 
 ## Dev results
 
@@ -133,6 +134,10 @@ points, so small differences mean little.
 | `switchboard/verifier.py` | The ADK verifier, its verdict format and its A2A server. |
 | `switchboard/sql_agent_server.py` | The SQL agent's A2A server and agent card. |
 | `switchboard/sql_agent.py` | The SQL agent as a LangGraph graph with three nodes. |
+| `switchboard/planner_server.py` | The planner's web server, the only one that people call. |
+| `switchboard/identity.py` | Adds an identity token to calls between agents. |
+| `switchboard/server.py` | Starts an agent's server and turns on tracing in the cloud. |
+| `switchboard/run_log.py` | Writes one BigQuery row per question. |
 | `tools.yaml` | MCP Toolbox config. The agent's three tools and their safety limits. |
 | `switchboard/warehouse.py` | BigQuery for the baseline and the scorer. Same limits. |
 | `switchboard/baseline.py` | One Gemini agent with three tools and no verifier. |
@@ -144,8 +149,12 @@ points, so small differences mean little.
 | `evals/run.py` | Runs an agent on a split and saves every question. |
 | `evals/trajectory.py` | Checks the path to the answers and grades the verifier. |
 | `evals/replay_verifier.py` | Tests the verifier alone on queries that earlier runs scored. |
+| `evals/gate.py` | Five questions that must work before a deploy. |
+| `infra/` | Terraform. `base` stays, `services` is torn down every night. |
+| `.github/workflows/` | Checks, deploy and teardown. |
 
-Start with [docs/setup.md](docs/setup.md). Run the tests with `uv run pytest`.
+Start with [docs/setup.md](docs/setup.md). To deploy, see
+[docs/deploy.md](docs/deploy.md). Run the tests with `uv run pytest`.
 
 ## The planner and A2A
 
@@ -206,6 +215,43 @@ Choices worth knowing:
   feedback again.
 - A retry that ends in a failing query never replaces one that ran.
 - `--agent planner` still runs without the verifier, so both can be compared on the same code.
+
+## On Google Cloud
+
+```mermaid
+flowchart LR
+    user((question)) -- identity token --> planner[Planner]
+    planner -- A2A, identity token --> sql
+    planner -- A2A, identity token --> verifier[Verifier]
+    subgraph service[SQL agent service]
+        sql[SQL agent] -- localhost --> toolbox[MCP Toolbox]
+    end
+    toolbox --> data[(Public datasets)]
+    planner --> log[(Run log)]
+```
+
+Each agent is its own Cloud Run service with its own service account:
+
+| Account | Can call | BigQuery |
+| --- | --- | --- |
+| Planner | SQL agent, verifier, Gemini | Can add rows to the log table. Cannot run queries. |
+| SQL agent | Gemini | Can run queries. Has no role on any dataset, so it only reads public data. |
+| Verifier | Gemini | None |
+
+Choices worth knowing:
+
+- **Identity tokens.** The caller asks Google for a token made out to one service, and Cloud Run
+  checks it before the request reaches the agent. There are no passwords or keys to store or leak.
+- **Toolbox is not a service.** It is a tool of the SQL agent, so it runs as a second container
+  in the same service, where nothing else can reach it.
+- **One trace per question.** Every request carries the trace id, so Cloud Trace shows the
+  planner, both agents and their Gemini calls as one tree. The reply and the log row have the id.
+- **No stored key in GitHub.** GitHub signs a token that names the repository and branch, and
+  Google trades it for a short login. Only `main` of this repository is accepted.
+- **The eval gate runs as the read only account.** Only the deploy job gets the account that can
+  change Cloud Run.
+- **Deploys start by hand.** The gate and the services cost money, so a push only runs the free
+  checks.
 
 ## Trajectory evals
 

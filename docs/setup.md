@@ -137,12 +137,12 @@ Look at the cost of the three question run before you start the full one.
 
 ## 7. Run the LangGraph agent
 
-This agent gets its tools from an MCP Toolbox server, so start that first. `uvx` downloads the
-server the first time. It listens on your machine only. Leave it running in its own terminal:
+This agent gets its tools from an MCP Toolbox server, so start that first. `uv sync` already
+installed it. It listens on your machine only. Leave it running in its own terminal:
 
 ```bash
 source .env
-uvx toolbox-server@1.21.0 --config tools.yaml --port 5050 --allowed-hosts 127.0.0.1:5050
+uv run toolbox-server --config tools.yaml --port 5050 --allowed-hosts 127.0.0.1:5050
 ```
 
 In a second terminal, run three questions, then all of dev:

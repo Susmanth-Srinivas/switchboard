@@ -12,9 +12,7 @@ A caller only needs the A2A protocol. It does not see LangGraph, the prompt or t
 
 import logging
 from dataclasses import asdict
-from urllib.parse import urlparse
 
-import uvicorn
 from a2a.helpers import new_data_part, new_task_from_user_message, new_text_message, new_text_part
 from a2a.server.agent_execution import AgentExecutor
 from a2a.server.request_handlers import DefaultRequestHandler
@@ -26,6 +24,7 @@ from starlette.applications import Starlette
 
 from switchboard import config
 from switchboard.agent_run import describe_run
+from switchboard.server import serve
 from switchboard.sql_agent import SqlAgent
 
 logger = logging.getLogger(__name__)
@@ -100,8 +99,7 @@ def build_app(agent, url=config.SQL_AGENT_URL):
 
 
 def main():
-    url = urlparse(config.SQL_AGENT_URL)
-    uvicorn.run(build_app(SqlAgent()), host=url.hostname, port=url.port)
+    serve(build_app(SqlAgent()), config.SQL_AGENT_URL)
 
 
 if __name__ == "__main__":

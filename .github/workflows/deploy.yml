@@ -1,0 +1,96 @@
+# Started by hand from the Actions tab: checks, then the eval gate, then Cloud Run.
+# Not on every push, because the gate and the services cost money.
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+# Never deploy and tear down at the same time.
+concurrency: cloud-run
+
+permissions:
+  contents: read
+  id-token: write # lets a job ask GitHub for the token that Google checks
+
+env:
+  GOOGLE_CLOUD_PROJECT: switchboard-susmanth
+  GOOGLE_CLOUD_LOCATION: global
+  WIF_PROVIDER: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  eval-gate:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: switchboard-agent@switchboard-susmanth.iam.gserviceaccount.com
+      - run: uv sync --locked
+      - run: uv run python -m evals.benchmark
+      - name: Run the gate
+        run: |
+          # The same four programs as on a laptop, with their output in log files.
+          mkdir logs
+          uv run toolbox-server --config tools.yaml --port 5050 > logs/toolbox.txt 2>&1 &
+          curl -s --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:5050
+          uv run python -m switchboard.sql_agent_server > logs/sql_agent.txt 2>&1 &
+          uv run python -m switchboard.verifier > logs/verifier.txt 2>&1 &
+          for port in 8001 8002; do
+            curl -sf --retry 60 --retry-delay 1 --retry-connrefused \
+              http://127.0.0.1:$port/.well-known/agent-card.json > /dev/null
+          done
+          uv run python -m evals.gate
+      - name: Show the logs if it failed
+        if: failure()
+        run: tail -n 50 logs/*.txt
+
+  deploy:
+    needs: eval-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: us-central1-docker.pkg.dev/switchboard-susmanth/switchboard/app:${{ github.sha }}
+      PLANNER_URL: https://planner-${{ vars.GCP_PROJECT_NUMBER }}.us-central1.run.app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: switchboard-deploy@switchboard-susmanth.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+      - run: docker build --tag "$IMAGE" .
+      - run: docker push "$IMAGE"
+      - uses: hashicorp/setup-terraform@v4
+      - run: terraform -chdir=infra/services init
+      - run: terraform -chdir=infra/services apply -auto-approve
+        env:
+          TF_VAR_image: ${{ env.IMAGE }}
+          TF_VAR_project_number: ${{ vars.GCP_PROJECT_NUMBER }}
+
+      # Signs in again, this time for a token that only the planner accepts.
+      - uses: google-github-actions/auth@v3
+        id: planner
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: switchboard-deploy@switchboard-susmanth.iam.gserviceaccount.com
+          token_format: id_token
+          id_token_audience: ${{ env.PLANNER_URL }}
+          create_credentials_file: false
+      - name: Ask the deployed planner one question
+        env:
+          TOKEN: ${{ steps.planner.outputs.id_token }}
+        run: |
+          # New permissions can take a few minutes to work, so this tries again for a while.
+          curl -sS --fail-with-body --retry 8 --retry-delay 30 --retry-all-errors --max-time 600 \
+            -H "Authorization: Bearer $TOKEN" \
+            -d '{"question": "Which corpus has the most distinct words?", "datasets": ["bigquery-public-data.samples"]}' \
+            "$PLANNER_URL/ask" | tee reply.json
+          jq -e '.sql != null' reply.json
