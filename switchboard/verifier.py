@@ -7,9 +7,6 @@ tools. It never fixes the SQL itself, it only says what is wrong. The planner de
 with the verdict.
 """
 
-from urllib.parse import urlparse
-
-import uvicorn
 from a2a.types import AgentCapabilities, AgentCard, AgentInterface, AgentSkill
 from google.adk.a2a.utils.agent_to_a2a import to_a2a
 from google.adk.agents import LlmAgent
@@ -19,6 +16,7 @@ from pydantic import BaseModel, Field
 from switchboard import config
 from switchboard.adk_model import build_gemini
 from switchboard.agent_run import describe_run
+from switchboard.server import serve
 
 INSTRUCTION = """You review a BigQuery query that another agent wrote to answer a question. You get
 the question, its background notes, the query, and at most the first 20 rows it returned.
@@ -114,8 +112,7 @@ def build_app(url=config.VERIFIER_URL, llm=None):
 
 
 def main():
-    url = urlparse(config.VERIFIER_URL)
-    uvicorn.run(build_app(), host=url.hostname, port=url.port)
+    serve(build_app(), config.VERIFIER_URL)
 
 
 if __name__ == "__main__":

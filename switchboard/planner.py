@@ -18,8 +18,7 @@ The planner has no database access. It only knows the other agents by their URLs
 import argparse
 import asyncio
 
-import httpx
-from a2a.client import A2ACardResolver
+from a2a.client import A2ACardResolver, ClientConfig, ClientFactory
 from a2a.helpers import get_data_parts, new_text_part
 from a2a.types import TaskState
 from google.adk.a2a.agent import A2aRemoteAgentConfig
@@ -35,6 +34,7 @@ from switchboard import config
 from switchboard.adk_model import build_gemini
 from switchboard.agent_run import AgentRun, Attempt, agent_run_from_dict, describe_run
 from switchboard.baseline import add_usage, build_prompt, usage_cost
+from switchboard.identity import http_client
 from switchboard.verifier import Verdict, build_request
 
 # One call to plan and one to answer, with room for one refused plan and one more try.
@@ -100,6 +100,11 @@ class PlannerAgent:
         return asyncio.run(self.run(build_prompt(question, datasets, notes)))
 
     async def run(self, prompt):
+        """All calls to the other agents share one HTTP client, which adds the identity token."""
+        async with http_client() as client:
+            return await self.run_with(ClientFactory(ClientConfig(httpx_client=client)), prompt)
+
+    async def run_with(self, a2a_clients, prompt):
         plans = []  # what the planner asked for, filled in by add_question
         remote_runs = []  # what the SQL agent sent back, filled in by save_result
         attempts = []  # what the verifier said about each query, filled in by verify
@@ -143,7 +148,9 @@ class PlannerAgent:
 
         async def verify(run):
             """Ask the verifier about one query."""
-            verifier = RemoteA2aAgent(name="verifier", agent_card=self.verifier_card)
+            verifier = RemoteA2aAgent(
+                name="verifier", agent_card=self.verifier_card, a2a_client_factory=a2a_clients
+            )
             events = await run_agent(verifier, build_request(prompt, run))
             verdict, usage = read_verdict(events)
             verifier_usage.append(usage)
@@ -176,6 +183,7 @@ class PlannerAgent:
             name=self.card.name,
             description=describe_card(self.card),
             agent_card=self.card,
+            a2a_client_factory=a2a_clients,
             config=A2aRemoteAgentConfig(request_interceptors=[hooks]),
         )
         # AgentTool makes the remote agent a tool, so control comes back to the planner.
@@ -194,7 +202,7 @@ class PlannerAgent:
 
 
 async def read_card(url):
-    async with httpx.AsyncClient() as client:
+    async with http_client() as client:
         return await A2ACardResolver(client, url).get_agent_card()
 
 

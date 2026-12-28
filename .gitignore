@@ -6,3 +6,6 @@ __pycache__/
 # Downloaded benchmark files and run output
 data/spider2/
 runs/
+# Terraform downloads
+.terraform/
+*.tfstate*

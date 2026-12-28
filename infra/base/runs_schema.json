@@ -1,0 +1,16 @@
+[
+  {"name": "asked_at", "type": "TIMESTAMP", "mode": "REQUIRED", "description": "When the answer was ready, in UTC."},
+  {"name": "trace_id", "type": "STRING", "mode": "NULLABLE", "description": "Find the run in Cloud Trace with this id."},
+  {"name": "question", "type": "STRING", "mode": "REQUIRED", "description": "The question as it was asked."},
+  {"name": "datasets", "type": "STRING", "mode": "REPEATED", "description": "The BigQuery datasets the question is about."},
+  {"name": "sql", "type": "STRING", "mode": "NULLABLE", "description": "The final query. Empty if there is none."},
+  {"name": "answer", "type": "STRING", "mode": "NULLABLE", "description": "The planner's reply in plain English."},
+  {"name": "error", "type": "STRING", "mode": "NULLABLE", "description": "Why the question was not answered. Empty if it was."},
+  {"name": "latency_seconds", "type": "FLOAT", "mode": "REQUIRED", "description": "From question to answer."},
+  {"name": "model_usd", "type": "FLOAT", "mode": "REQUIRED", "description": "Gemini cost at list price. BigQuery is not included."},
+  {"name": "model_calls", "type": "INTEGER", "mode": "REQUIRED", "description": "Gemini calls by all three agents."},
+  {"name": "tool_calls", "type": "INTEGER", "mode": "REQUIRED", "description": "Tool calls by the SQL agent."},
+  {"name": "sql_errors", "type": "INTEGER", "mode": "REQUIRED", "description": "Queries by the SQL agent that failed."},
+  {"name": "verifier_retries", "type": "INTEGER", "mode": "REQUIRED", "description": "Times the verifier sent a query back."},
+  {"name": "verifier_passed", "type": "BOOLEAN", "mode": "NULLABLE", "description": "The last verdict. Empty if there was none."}
+]

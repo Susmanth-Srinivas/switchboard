@@ -1,0 +1,33 @@
+# Deletes the three Cloud Run services every night, or by hand from the Actions tab.
+# The identities, the images and the log table stay. The Deploy workflow brings the services back.
+name: Teardown
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 06:00 UTC, which is 1 or 2 at night in New York
+  workflow_dispatch:
+
+concurrency: cloud-run
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  teardown:
+    # Before infra/base is set up there is nothing to delete.
+    if: vars.GCP_PROJECT_NUMBER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github
+          service_account: switchboard-deploy@switchboard-susmanth.iam.gserviceaccount.com
+      - uses: hashicorp/setup-terraform@v4
+      - run: terraform -chdir=infra/services init
+      - run: terraform -chdir=infra/services destroy -auto-approve
+        env:
+          TF_VAR_image: unused # Terraform wants a value, also to delete
+          TF_VAR_project_number: ${{ vars.GCP_PROJECT_NUMBER }}

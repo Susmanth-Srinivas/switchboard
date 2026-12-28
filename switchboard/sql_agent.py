@@ -21,6 +21,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
+from opentelemetry import trace
 
 from switchboard import config
 from switchboard.agent_run import AgentRun, ToolCall
@@ -52,6 +53,9 @@ Rules:
 - You have {MAX_MODEL_CALLS} turns. Each tool result says how many are left. On the last turn
   you cannot use tools, so reply with your best final query, even if you are not sure.
 """
+
+# Names the graph's steps in Cloud Trace. Without server.py's tracing setup this does nothing.
+tracer = trace.get_tracer(__name__)
 
 
 class State(TypedDict):
@@ -106,6 +110,7 @@ class SqlAgent:
         graph.add_conditional_edges("check_sql", after_check, ["call_model", END])
         return graph.compile()
 
+    @tracer.start_as_current_span("call_model")
     def call_model(self, state):
         messages = [SystemMessage(SYSTEM_PROMPT), *state["messages"]]
         if turns_left(state) == 1:
@@ -161,7 +166,8 @@ class SqlAgent:
         request = {"type": "tool_call", "id": name, "name": name, "args": args}
         refused = None
         try:
-            result = await self.tools[name].ainvoke(request)
+            with tracer.start_as_current_span(f"tool {name}"):
+                result = await self.tools[name].ainvoke(request)
         # The MCP client wraps its errors in an ExceptionGroup, which needs except*.
         # Toolbox answers 500 when BigQuery denies access, which is what happens when the
         # model makes up a table. If Toolbox is down, the error is not caught here, so the

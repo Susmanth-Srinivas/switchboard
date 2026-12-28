@@ -30,6 +30,12 @@ SQL_AGENT_URL = os.environ.get("SQL_AGENT_URL", "http://127.0.0.1:8001")
 # Where the verifier's A2A server listens.
 VERIFIER_URL = os.environ.get("VERIFIER_URL", "http://127.0.0.1:8002")
 
+# Where the planner's web server listens. This is the only one that people call.
+PLANNER_URL = os.environ.get("PLANNER_URL", "http://127.0.0.1:8000")
+
+# The table that the deployed planner logs to, such as my-project.switchboard_logs.runs.
+RUN_LOG_TABLE = os.environ.get("RUN_LOG_TABLE")
+
 # USD list prices. Gemini prices are per million tokens on the global endpoint.
 # The 3.8 Flash price is the standard one that starts on 2027-01-01, not the 2026
 # intro price, so that runs from before and after that date can be compared.
