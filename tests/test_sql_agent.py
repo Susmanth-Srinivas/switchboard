@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import httpx
@@ -9,7 +10,7 @@ from langchain_core.tools import StructuredTool, ToolException
 from evals.run import measure_bytes
 from switchboard import config
 from switchboard.baseline import LAST_TURN_MESSAGE, MAX_MODEL_CALLS, ROWS_SHOWN_TO_MODEL
-from switchboard.sql_agent import SqlAgent
+from switchboard.sql_agent import COLUMNS_SHOWN_TO_VERIFIER, SqlAgent, column_text
 from switchboard.warehouse import Warehouse
 from tests.fakes import FakeBigQuery
 
@@ -80,9 +81,32 @@ def fake_run_sql(args):
     return ['{"n":1}']
 
 
+# What Toolbox returns for a table, cut down to the keys we read.
+TABLE_INFO = json.dumps(
+    {
+        "Name": "orders",
+        "Schema": [
+            {"Name": "id", "Type": "INTEGER", "Description": "One per order"},
+            {
+                "Name": "items",
+                "Type": "RECORD",
+                "Repeated": True,
+                "Schema": [{"Name": "price", "Type": "FLOAT"}],
+            },
+        ],
+    }
+)
+ORDERS = {"project": "p", "dataset": "d", "table": "orders"}
+ORDERS_COLUMNS = "id INTEGER: One per order\nitems REPEATED RECORD\nitems.price FLOAT"
+
+
 def make_agent(replies):
     shards = ['"users"', '"events_20210101"', '"events_20210102"', '"events_20210103"']
-    tools = [make_tool("run_sql", fake_run_sql), make_tool("list_tables", lambda args: shards)]
+    tools = [
+        make_tool("run_sql", fake_run_sql),
+        make_tool("list_tables", lambda args: shards),
+        make_tool("get_schema", lambda args: [TABLE_INFO]),
+    ]
     return SqlAgent(tools=tools, llm=FakeModel(replies))
 
 
@@ -138,6 +162,25 @@ def test_date_shards_are_folded():
     agent = make_agent([[("list_tables", {})], FINAL])
     ask(agent)
     assert "events_* (3 tables" in agent.llm.model.requests[1][-1].text
+
+
+def test_columns_of_the_tables_it_read_are_kept_for_the_verifier():
+    agent = make_agent([[("get_schema", ORDERS)], FINAL])
+    run = ask(agent)
+    assert run.tables == {"p.d.orders": ORDERS_COLUMNS}
+    # The agent's own model still reads everything that Toolbox sent.
+    assert TABLE_INFO in agent.llm.model.requests[1][-1].text
+
+
+def test_a_very_wide_table_is_cut_for_the_verifier():
+    fields = [{"Name": f"c{i}", "Type": "STRING"} for i in range(COLUMNS_SHOWN_TO_VERIFIER + 5)]
+    lines = column_text(json.dumps({"Schema": fields})).splitlines()
+    assert len(lines) == COLUMNS_SHOWN_TO_VERIFIER + 1
+    assert lines[-1] == "... and 5 more columns"
+
+
+def test_table_info_in_an_unknown_shape_is_passed_on_as_it_is():
+    assert column_text("not json") == "not json"
 
 
 def test_last_turn_turns_tools_off():

@@ -34,6 +34,10 @@ from switchboard.baseline import (
 )
 from switchboard.warehouse import fold_shards
 
+# The verifier gets the columns of every table the agent read. This keeps a very wide table from
+# filling its prompt.
+COLUMNS_SHOWN_TO_VERIFIER = 200
+
 SYSTEM_PROMPT = f"""You answer questions about data by writing BigQuery SQL.
 
 How to work:
@@ -63,6 +67,7 @@ class State(TypedDict):
     messages: Annotated[list, add_messages]
     tool_calls: Annotated[list[ToolCall], operator.add]
     results: Annotated[dict[str, str], operator.or_]  # each query that ran, and its rows
+    tables: Annotated[dict[str, str], operator.or_]  # each table it read, and its columns
     sql: str | None  # the final answer
 
 
@@ -124,11 +129,14 @@ class SqlAgent:
         messages = []
         records = []
         results = {}
+        tables = {}
         for call in state["messages"][-1].tool_calls:
             ok, text = await self.call_tool(call["name"], call["args"])
             records.append(ToolCall(call["name"], call["args"], ok, error=None if ok else text))
             if ok and call["name"] == "run_sql" and not call["args"].get("dry_run"):
                 results[call["args"]["sql"].strip()] = text
+            if ok and call["name"] == "get_schema":
+                tables[table_name(call["args"])] = column_text(text)
             messages.append(
                 ToolMessage(
                     f"{text}\n\nTurns left: {turns_left(state)}",
@@ -137,7 +145,7 @@ class SqlAgent:
                     status="success" if ok else "error",
                 )
             )
-        return {"messages": messages, "tool_calls": records, "results": results}
+        return {"messages": messages, "tool_calls": records, "results": results, "tables": tables}
 
     async def check_sql(self, state):
         """Never hand in SQL that has not run. Send any error back to the model."""
@@ -191,10 +199,47 @@ class SqlAgent:
 
     async def run(self, prompt):
         """The async version, for the A2A server, which already has an event loop."""
-        start = {"messages": [HumanMessage(prompt)], "tool_calls": [], "results": {}, "sql": None}
+        start = {
+            "messages": [HumanMessage(prompt)],
+            "tool_calls": [],
+            "results": {},
+            "tables": {},
+            "sql": None,
+        }
         # The limit counts steps through the graph. Ours stops itself after MAX_MODEL_CALLS.
         end = await self.graph.ainvoke(start, {"recursion_limit": 3 * MAX_MODEL_CALLS})
         return to_agent_run(end)
+
+
+def table_name(args):
+    return ".".join(args.get(key, "") for key in ["project", "dataset", "table"])
+
+
+def column_text(table_info):
+    """Shorten what get_schema returned to one line per column, for the verifier.
+
+    The model of this agent still reads the full text. Toolbox sends JSON with a Schema list.
+    """
+    try:
+        lines = column_lines(json.loads(table_info)["Schema"])
+    except (ValueError, KeyError, TypeError):
+        return table_info[:5000]  # not the shape we know, so pass on the start as it is
+    hidden = len(lines) - COLUMNS_SHOWN_TO_VERIFIER
+    if hidden > 0:
+        lines = [*lines[:COLUMNS_SHOWN_TO_VERIFIER], f"... and {hidden} more columns"]
+    return "\n".join(lines)
+
+
+def column_lines(fields, prefix=""):
+    """Turn nested fields into lines such as 'geo.country STRING: description'."""
+    lines = []
+    for field in fields:
+        name = prefix + field["Name"]
+        repeated = "REPEATED " if field.get("Repeated") else ""
+        description = f": {field['Description'][:200]}" if field.get("Description") else ""
+        lines.append(f"{name} {repeated}{field['Type']}{description}")
+        lines.extend(column_lines(field.get("Schema") or [], prefix=name + "."))
+    return lines
 
 
 def after_model(state):
@@ -225,6 +270,7 @@ def to_agent_run(state):
         final_reply=replies[-1].text,
         finish_reason=replies[-1].response_metadata.get("finish_reason"),
         tool_calls=state["tool_calls"],
+        tables=state["tables"],
         model_calls=len(replies),
     )
     for reply in replies:

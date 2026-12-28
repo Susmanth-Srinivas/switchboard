@@ -30,6 +30,7 @@ class AgentRun:
     finish_reason: str | None = None
     plans: list[str] = field(default_factory=list)  # what the planner asked for, if there is one
     tool_calls: list[ToolCall] = field(default_factory=list)
+    tables: dict[str, str] = field(default_factory=dict)  # each table it read, and its columns
     model_calls: int = 0
     input_tokens: int = 0
     cached_tokens: int = 0

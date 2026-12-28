@@ -13,7 +13,7 @@ from google.genai import types
 from switchboard import config, sql_agent_server, verifier
 from switchboard.baseline import MAX_MODEL_CALLS
 from switchboard.planner import MAX_PLANNER_CALLS, MAX_RETRIES, PlannerAgent
-from tests.test_sql_agent import FINAL, RUN_FINAL, make_agent
+from tests.test_sql_agent import FINAL, ORDERS, ORDERS_COLUMNS, RUN_FINAL, make_agent
 
 PORT = 8765
 URL = f"http://127.0.0.1:{PORT}"
@@ -197,30 +197,31 @@ def test_planner_needs_a_running_sql_agent():
 
 
 def test_verifier_passes_a_good_query(serve, serve_verifier):
-    serve([FINAL])
+    serve([[("get_schema", ORDERS)], FINAL])
     verifier_llm = serve_verifier([PASS])
     run, _ = ask_with_verifier()
     assert run.sql == "SELECT 1 AS n"
     assert run.verifier_retries == 0
     assert [attempt.passed for attempt in run.attempts] == [True]
-    # One call by the SQL agent, one by the verifier and two by the planner.
-    assert run.model_calls == 4
-    assert (run.input_tokens, run.output_tokens) == (100 + 100, 15 + 10)
+    # Two calls by the SQL agent, one by the verifier and two by the planner.
+    assert run.model_calls == 5
+    assert (run.input_tokens, run.output_tokens) == (200 + 100, 30 + 10)
     # The verifier's 50 and 5 tokens are priced apart, because it uses another model.
     assert run.verifier_usd == config.model_cost(config.VERIFIER_MODEL, 50, 0, 5)
 
-    # The verifier sees the question, the query and the rows.
+    # The verifier sees the question, the columns the SQL agent read, the query and the rows.
     [request] = verifier_llm.requests
     text = str(request.contents)
     # The real client raises an error on part metadata, which the fake model would not notice.
     assert all(part.part_metadata is None for c in request.contents for part in c.parts)
     assert "How many?" in text and "Some notes." in text
     assert "SELECT 1 AS n" in text and '{"n":1}' in text
+    assert f"p.d.orders\n{ORDERS_COLUMNS}" in request.contents[-1].parts[-1].text
 
 
 def test_rejected_query_goes_back_with_the_feedback(serve, serve_verifier):
-    sql_agent = serve([FINAL, "```sql\nSELECT 2\n```"])
-    serve_verifier([FAIL, PASS])
+    sql_agent = serve([[("get_schema", ORDERS)], FINAL, "```sql\nSELECT 2\n```"])
+    verifier_llm = serve_verifier([FAIL, PASS])
     run, planner_llm = ask_with_verifier()
     assert run.sql == "SELECT 2"
     assert run.verifier_retries == 1
@@ -229,9 +230,11 @@ def test_rejected_query_goes_back_with_the_feedback(serve, serve_verifier):
         ("SELECT 2", True),
     ]
     assert run.plans == [PLAN]
-    assert len(run.tool_calls) == 2  # both tries count
+    assert len(run.tool_calls) == 3  # both tries count
+    # The retry read no table, so the second check gets the columns from the first try.
+    assert ORDERS_COLUMNS in str(verifier_llm.requests[1].contents)
 
-    retry = sql_agent.llm.model.requests[1][-1].text
+    retry = sql_agent.llm.model.requests[2][-1].text
     assert "Question: How many?" in retry
     assert "SELECT 1 AS n" in retry
     assert "Count people, not rows." in retry
