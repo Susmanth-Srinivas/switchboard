@@ -91,3 +91,19 @@ The Teardown workflow deletes the three services every night at 06:00 UTC. To do
 by hand from the Actions tab. Deploy brings them back.
 
 GitHub pauses scheduled workflows in a public repository after 60 days without a commit.
+
+## 9. When the project is over
+
+Teardown leaves the base part, which costs close to nothing while idle, so Deploy still works for a
+demo. To remove everything for good, delete the whole Google Cloud project. That takes the services,
+accounts, images, logs, the state bucket and all permissions with it:
+
+```bash
+gcloud projects delete switchboard-susmanth
+```
+
+Google shuts it down right away and keeps it for 30 days, in case you change your mind. After that
+it is gone, and the project id can never be used again.
+
+Then delete the repository variable `GCP_PROJECT_NUMBER` in GitHub. Without it, the nightly Teardown
+workflow skips itself instead of failing.
