@@ -201,3 +201,11 @@ uv run python -m evals.run --name verifier-smoke --split dev --limit 3 --agent v
 uv run python -m evals.run --name verifier-dev --split dev --agent verifier
 uv run python -m evals.trajectory runs/verifier-dev
 ```
+
+To test the verifier alone on the queries of all earlier dev runs, only the Toolbox server has to
+run. The second command tries another model and thinking level:
+
+```bash
+uv run python -m evals.replay_verifier --name default
+uv run python -m evals.replay_verifier --name lite-high --model gemini-3.5-flash-lite --thinking high
+```
