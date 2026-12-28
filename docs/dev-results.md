@@ -3,7 +3,45 @@
 How each part was built and measured, newest first. The final scores on held out questions are in
 the [README](../README.md).
 
-All on the same 28 dev questions, run on 2026-12-27.
+All on the same 28 dev questions. The newest section was run on 2026-12-28, after the final test.
+The others were run on 2026-12-27.
+
+## Verifier that sees the tables
+
+After the final test, the verifier got one more input: the column names, types and descriptions of
+every table that the SQL agent read. It still has no tools and makes one model call per check. All
+columns use `gemini-3.8-flash` at low thinking for the verifier.
+
+| Metric | Without tables, run 1 | Without tables, run 2 | With tables, run 1 | With tables, run 2 |
+| --- | --- | --- | --- | --- |
+| Execution accuracy | 23 of 28, 82.1 percent | 22 of 28, 78.6 percent | 24 of 28, 85.7 percent | 24 of 28, 85.7 percent |
+| First queries that were correct | 21 | 19 | 20 | 20 |
+| Retries that fixed the answer | 2 | 3 | 4 | 4 |
+| Retries that broke the answer | 0 | 0 | 0 | 0 |
+| Wrong queries sent back | 6 of 10 | 7 of 12 | 8 of 11 | 6 of 10 |
+| Right queries sent back | 1 of 24 | 0 of 22 | 1 of 25 | 1 of 25 |
+| Retries per question | 0.21 | 0.21 | 0.29 | 0.25 |
+| Tool call accuracy | 96.9 percent | 93.4 percent | 95.4 percent | 96.4 percent |
+| SQL errors per question | 0.25 | 0.36 | 0.29 | 0.21 |
+| Cost per question | $0.034 | $0.035 | $0.039 | $0.040 |
+| Verifier's part of the cost | $0.007 | $0.007 | $0.010 | $0.009 |
+| Latency p50 | 31 s | 43 s | 30 s | 30 s |
+| Latency p95 | 70 s | 186 s | 68 s | 99 s |
+| GiB scanned per question | 2.41 | 2.70 | 2.55 | 2.84 |
+
+This is a small gain that is not proven. Together the two runs with tables got 48 of 56 right,
+against 45 of 56 without, and three questions is within the noise between runs. The first queries
+were level at 40 and 40, so the difference comes from the retries: 8 fixed answers against 5. It
+costs about $0.005 more per question, because the verifier's prompt is longer.
+
+The replay below points the same way. On the 225 saved queries the verifier with tables sent back
+32 of the 62 wrong ones, up from 26, and 1 of the 163 right ones, down from 2. Six of the eight
+new catches come from two questions. In that replay, 69 of the cases had no table columns, because
+a bug read no table names from the two baseline runs. It is fixed, and the replay was not paid for
+a second time.
+
+One catch shows what the columns add. A query filtered on `title`, the verifier saw a column
+named `object_name` in the same table and asked for it, and the retry was right in both runs.
 
 ## Verifier and retry loop
 
@@ -44,6 +82,7 @@ all earlier dev runs, 163 right and 62 wrong:
 | Flash-Lite, high thinking | 13 of 62 | 11 of 163 | $0.0037 | 3.9 |
 | 3.8 Flash, low thinking | 26 of 62 | 2 of 163 | $0.0051 | 3.6 |
 | 3.8 Flash, medium thinking | 29 of 62 | 3 of 163 | $0.0090 | 8.6 |
+| 3.8 Flash, low thinking, with table columns | 32 of 62 | 1 of 163 | $0.0063 | 4.3 |
 
 More thinking did not help Flash-Lite: it caught a few more mistakes and raised as many false
 alarms. The stronger model caught three times as many with fewer false alarms, so the verifier uses

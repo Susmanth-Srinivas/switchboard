@@ -30,7 +30,9 @@ own identity. This file only shows numbers from real runs.
 ## Test results
 
 The final run, on 2026-12-28. Each column is one run over the 49 held out test questions with the
-code at commit `df2e417`. Nothing was tuned on these questions, and no run was repeated.
+code at commit `df2e417`. Nothing was tuned on these questions, and no run was repeated. One change
+came after this run and was measured on dev only: the verifier now also sees the columns of the
+tables. See [docs/dev-results.md](docs/dev-results.md).
 
 | Metric | Single agent baseline | Full system with verifier |
 | --- | --- | --- |
@@ -60,6 +62,10 @@ How to read it:
 - **It did not lift the system above the baseline.** The system's first queries scored 38, below the
   baseline's 42. These are two different agents with one run each, so part of that gap may be
   noise. Still, on these questions the verifier made up the gap and added nothing on top.
+- **Why the first queries may trail.** Question by question, the baseline alone was right in 5
+  and the system's first query alone in 1. A fair coin gives a split like that about one time in
+  five. In 3 of the 5, the planner's plan named a table it had not seen or dropped a detail of the
+  question. This was read off the test questions after the run, so nothing was tuned with it.
 - **The price of the extra agents** is $0.008 per question, 24 percent more, and 7 seconds at the
   median.
 - **Every answer was tested.** In all 49 questions the SQL agent read a schema before its first
@@ -150,8 +156,9 @@ Choices worth knowing:
 
 - The model judges, code runs the loop. `check_answer` in `planner.py` counts the retries, so a
   model cannot skip the check or go past two.
-- The verifier sees the question, the notes, the query and the rows, but not the tables. It has no
-  tools, which keeps it cheap. It also means that it cannot check a guess against the data.
+- The verifier sees the question, the notes, the query, its rows, and the columns of the tables
+  that the SQL agent read. The SQL agent sends those columns along with its answer. The verifier
+  has no tools, which keeps it cheap. It also means that it cannot check a guess against the data.
 - The verifier runs on `gemini-3.8-flash`, a stronger model than the agent it checks. A check is one
   short call, so the stronger model costs little there, and the long tool loop stays on Flash-Lite.
 - So the SQL agent may disagree. It gets the feedback, checks it against the data, and can return
@@ -271,7 +278,8 @@ The model, the turn limit and the number of rows shown are the same.
 - If an outage stops a question halfway, what it had spent so far is not counted.
 - Each test number comes from one run of 49 questions, so one question is worth 2 points. On dev,
   the same code moved by one or two questions between runs.
-- The verifier cannot see the tables. On test it passed 5 of the 14 wrong queries it judged.
+- On test the verifier could not see the tables yet, and it passed 5 of the 14 wrong queries it
+  judged. It now sees column names and descriptions, but still not the data in them.
 - The test scores were measured on one machine. The Cloud Run deployment was proven with the eval
   gate and live questions, not with a full benchmark run.
 
