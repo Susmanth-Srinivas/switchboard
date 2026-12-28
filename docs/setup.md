@@ -182,3 +182,30 @@ uv run python -m evals.run --name planner-dev --split dev --agent planner
 ```
 
 Restart the SQL agent server after changing its code. Stop both servers with Ctrl C.
+
+## 9. Run with the verifier
+
+This takes four terminals. Start the Toolbox server from step 7 and the SQL agent from step 8. In
+the third, start the verifier as an A2A server on port 8002:
+
+```bash
+source .env
+uv run python -m switchboard.verifier
+```
+
+In the fourth, run three questions, then all of dev, then the trajectory report:
+
+```bash
+source .env
+uv run python -m evals.run --name verifier-smoke --split dev --limit 3 --agent verifier
+uv run python -m evals.run --name verifier-dev --split dev --agent verifier
+uv run python -m evals.trajectory runs/verifier-dev
+```
+
+To test the verifier alone on the queries of all earlier dev runs, only the Toolbox server has to
+run. The second command tries another model and thinking level:
+
+```bash
+uv run python -m evals.replay_verifier --name default
+uv run python -m evals.replay_verifier --name lite-high --model gemini-3.5-flash-lite --thinking high
+```

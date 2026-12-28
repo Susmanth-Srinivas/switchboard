@@ -25,6 +25,7 @@ from a2a.utils.errors import UnsupportedOperationError
 from starlette.applications import Starlette
 
 from switchboard import config
+from switchboard.agent_run import describe_run
 from switchboard.sql_agent import SqlAgent
 
 logger = logging.getLogger(__name__)
@@ -80,19 +81,12 @@ class SqlAgentExecutor(AgentExecutor):
             await updater.failed(new_text_message(f"SQL agent failed: {type(error).__name__}"))
             return
         # The text is for the planner's model. The data is for code: SQL, tool calls and tokens.
-        parts = [new_text_part(describe(run)), new_data_part(asdict(run))]
+        parts = [new_text_part(describe_run(run)), new_data_part(asdict(run))]
         await updater.add_artifact(parts, name="answer")
         await updater.complete()
 
     async def cancel(self, context, event_queue):
         raise UnsupportedOperationError()
-
-
-def describe(run):
-    if run.sql is None:
-        return "I could not write a query for this question."
-    rows = run.result or "The query failed, and there were no turns left to fix it."
-    return f"Query:\n{run.sql}\n\nFirst rows:\n{rows}"
 
 
 def build_app(agent, url=config.SQL_AGENT_URL):

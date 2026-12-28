@@ -4,6 +4,7 @@
   python -m evals.run --name baseline-dev --split dev
   python -m evals.run --name langgraph-dev --split dev --agent langgraph
   python -m evals.run --name planner-dev --split dev --agent planner
+  python -m evals.run --name verifier-dev --split dev --agent verifier
 
 Each finished question is saved right away. Running the same command again skips
 finished questions and retries the ones that failed for outside reasons.
@@ -25,6 +26,8 @@ from switchboard.baseline import MAX_MODEL_CALLS, BaselineAgent
 from switchboard.planner import PlannerAgent
 from switchboard.sql_agent import SqlAgent
 from switchboard.warehouse import QueryError, Warehouse
+
+AGENTS = ["baseline", "langgraph", "planner", "verifier"]
 
 
 def evaluate(task, agent, warehouse, scorer):
@@ -50,7 +53,7 @@ def evaluate(task, agent, warehouse, scorer):
         correct = scorer.is_correct(task.id, result.rows)
 
     bytes_scanned = final_bytes + sum(call.bytes_scanned for call in run.tool_calls)
-    model_usd = config.model_cost(
+    model_usd = run.verifier_usd + config.model_cost(
         agent.model, run.input_tokens, run.cached_tokens, run.output_tokens
     )
     return {
@@ -70,11 +73,28 @@ def evaluate(task, agent, warehouse, scorer):
         "cached_tokens": run.cached_tokens,
         "output_tokens": run.output_tokens,
         "verifier_retries": run.verifier_retries,
+        "verifier_usd": run.verifier_usd,
+        "attempts": [
+            {**asdict(attempt), "correct": is_correct(attempt.sql, task, warehouse, scorer)}
+            for attempt in run.attempts
+        ],
         "tool_calls": len(run.tool_calls),
         "tool_calls_ok": sum(call.ok for call in run.tool_calls),
         "sql_errors": sum(call.name == "run_sql" and not call.ok for call in run.tool_calls),
         "trajectory": [asdict(call) for call in run.tool_calls],
     }
+
+
+def is_correct(sql, task, warehouse, scorer):
+    """Score one attempt, to see if the verifier was right about it.
+
+    This is for the trajectory report only. It is not part of the cost or the latency, and no
+    agent sees it.
+    """
+    try:
+        return scorer.is_correct(task.id, warehouse.run_select(sql).rows)
+    except QueryError:
+        return False
 
 
 def measure_bytes(run, warehouse):
@@ -130,7 +150,7 @@ def check_settings(run_dir, settings):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True, help="folder name under runs/")
-    parser.add_argument("--agent", choices=["baseline", "langgraph", "planner"], default="baseline")
+    parser.add_argument("--agent", choices=AGENTS, default="baseline")
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--final", action="store_true", help="needed for the test split")
     parser.add_argument("--limit", type=int, help="only the first N questions")
@@ -141,7 +161,9 @@ def main():
         raise SystemExit("The test split is for the final run only. Add --final if this is it.")
 
     warehouse = Warehouse()
-    if args.agent == "planner":
+    if args.agent == "verifier":
+        agent = PlannerAgent(verifier_url=config.VERIFIER_URL)
+    elif args.agent == "planner":
         agent = PlannerAgent()
     elif args.agent == "langgraph":
         agent = SqlAgent()
@@ -149,16 +171,17 @@ def main():
         agent = BaselineAgent(warehouse)
     run_dir = Path("runs") / args.name
     run_dir.mkdir(parents=True, exist_ok=True)
-    check_settings(
-        run_dir,
-        {
-            "agent": agent.name,
-            "model": agent.model,
-            "max_model_calls": MAX_MODEL_CALLS,
-            "split": args.split,
-            "max_bytes_billed": warehouse.max_bytes,
-        },
-    )
+    settings = {
+        "agent": agent.name,
+        "model": agent.model,
+        "max_model_calls": MAX_MODEL_CALLS,
+        "split": args.split,
+        "max_bytes_billed": warehouse.max_bytes,
+    }
+    if args.agent == "verifier":
+        settings["verifier_model"] = config.VERIFIER_MODEL
+        settings["verifier_thinking"] = config.VERIFIER_THINKING
+    check_settings(run_dir, settings)
 
     all_tasks = load_tasks()
     task_ids = json.loads(SPLIT_FILE.read_text())[args.split][: args.limit]

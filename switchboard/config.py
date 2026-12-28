@@ -3,6 +3,11 @@
 import os
 
 MODEL = os.environ.get("SWITCHBOARD_MODEL", "gemini-3.5-flash-lite")
+# The verifier is the one agent on a stronger model. On 225 saved dev queries, Flash-Lite caught
+# 8 of the 62 wrong ones, and this model caught 26. evals/replay_verifier.py repeats that test.
+VERIFIER_MODEL = os.environ.get("SWITCHBOARD_VERIFIER_MODEL", "gemini-3.8-flash")
+# How hard the verifier thinks: low, medium or high. Flash-Lite also has minimal.
+VERIFIER_THINKING = "low"
 MODEL_LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "global")
 
 # The public datasets live in the US multi region, so queries must run there.
@@ -21,6 +26,9 @@ TOOLBOX_URL = os.environ.get("TOOLBOX_URL", "http://127.0.0.1:5050/mcp/sql_agent
 
 # Where the SQL agent's A2A server listens. The planner reads its agent card from here.
 SQL_AGENT_URL = os.environ.get("SQL_AGENT_URL", "http://127.0.0.1:8001")
+
+# Where the verifier's A2A server listens.
+VERIFIER_URL = os.environ.get("VERIFIER_URL", "http://127.0.0.1:8002")
 
 # USD list prices. Gemini prices are per million tokens on the global endpoint.
 # The 3.8 Flash price is the standard one that starts on 2027-01-01, not the 2026

@@ -5,7 +5,7 @@ from evals.make_split import make_split
 from evals.metrics import summarize
 from evals.run import check_settings, run_all
 from switchboard import config
-from switchboard.agent_run import AgentRun, ToolCall
+from switchboard.agent_run import AgentRun, Attempt, ToolCall
 from switchboard.warehouse import Warehouse
 from tests.fakes import FakeBigQuery
 
@@ -29,7 +29,15 @@ class StubAgent:
             ToolCall("run_sql", {}, ok=False, error="bad"),
             ToolCall("run_sql", {}, ok=True, bytes_scanned=100),
         ]
-        return AgentRun(sql="SELECT 1", tool_calls=calls, model_calls=2, input_tokens=1_000_000)
+        return AgentRun(
+            sql="SELECT 1",
+            tool_calls=calls,
+            attempts=[Attempt("SELECT 0", passed=False, feedback="Wrong.", reasoning="")],
+            model_calls=2,
+            input_tokens=1_000_000,
+            verifier_retries=1,
+            verifier_usd=0.25,
+        )
 
 
 class StubScorer:
@@ -52,7 +60,10 @@ def test_run_is_scored_and_summarized(tmp_path):
     assert summary["tool_call_accuracy"] == 0.5
     assert summary["sql_errors_per_question"] == 1
     assert records[0]["bytes_scanned"] == 200  # one tool call plus the final run
-    assert summary["cost_per_question_usd"] == pytest.approx(1.5)
+    assert summary["verifier_retries_per_question"] == 1
+    # Each attempt is scored too, but that does not add to the bytes or the cost.
+    assert [record["attempts"][0]["correct"] for record in records] == [True, False]
+    assert summary["cost_per_question_usd"] == pytest.approx(1.75)
 
 
 def test_outage_is_not_scored_and_is_retried_next_time(tmp_path):
