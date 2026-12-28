@@ -3,9 +3,29 @@
 A multi agent system that answers plain English questions over BigQuery, scored on
 [Spider 2.0 Lite](https://github.com/xlang-ai/Spider2).
 
+```mermaid
+flowchart LR
+    user((question)) --> planner[Planner, ADK and Gemini]
+    planner -- plan, A2A --> sql[SQL agent, LangGraph]
+    sql -- MCP --> toolbox[MCP Toolbox] --> bigquery[(BigQuery)]
+    sql -- query and rows, A2A --> planner
+    planner -- query and rows, A2A --> verifier[Verifier, ADK]
+    verifier -- verdict, up to 2 retries --> planner
+    planner --> done((answer))
+```
+
 An ADK planner calls a LangGraph SQL agent and an ADK verifier over A2A. The SQL agent reaches
-BigQuery through MCP. The agents run on one machine or as three Cloud Run services. This file only
-shows numbers from real runs.
+BigQuery through MCP. The agents run on one machine or as three Cloud Run services, each with its
+own identity. This file only shows numbers from real runs.
+
+| Part | Built with |
+| --- | --- |
+| Agents | Google ADK, LangGraph, Gemini |
+| Between agents | A2A protocol, IAM identity tokens |
+| Tools | MCP Toolbox for Databases, BigQuery |
+| Cloud | Cloud Run, Terraform, Cloud Trace with OpenTelemetry |
+| CI | GitHub Actions with Workload Identity Federation, eval gate before deploy |
+| Evals | Spider 2.0 Lite, official scoring rules, trajectory evals |
 
 ## Test results
 
@@ -254,3 +274,7 @@ The model, the turn limit and the number of rows shown are the same.
 - The verifier cannot see the tables. On test it passed 5 of the 14 wrong queries it judged.
 - The test scores were measured on one machine. The Cloud Run deployment was proven with the eval
   gate and live questions, not with a full benchmark run.
+
+## License
+
+[MIT](LICENSE)
